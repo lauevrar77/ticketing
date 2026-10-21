@@ -1,0 +1,19 @@
+{{- define "head" -}}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ .PageTitle }} · Ticketing</title>
+  <link rel="stylesheet" href="/static/vendor/tailwind.css">
+  <script src="/static/vendor/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+{{- end -}}
+
+{{- define "nav" -}}
+<header class="border-b border-slate-200 bg-white">
+  <div class="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
+    <a href="/tickets/new" class="text-lg font-semibold text-slate-900">Support&nbsp;Ticketing</a>
+    <a href="/tickets/new" class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500">Nouveau ticket</a>
+  </div>
+</header>
+{{- end -}}

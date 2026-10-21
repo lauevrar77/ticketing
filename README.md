@@ -1,1 +1,194 @@
-# Ticketing
+# Ticketing — app pédagogique (IFAPME Dinant)
+
+Système de ticketing minimaliste écrit en **Go**, servant de support de cours aux
+étudiants en **cybersécurité**. L'application est volontairement simple et sans
+ORM, avec une architecture **3 tiers / MVC**. Des **vulnérabilités seront
+ajoutées volontairement** au fil du cours : ce dépôt n'est pas, et ne doit pas
+devenir, une application de production.
+
+> ⚠️ **Avertissement** : projet pédagogique. La sécurité de base est correcte
+> pour l'instant (requêtes paramétrées, échappement des templates, CSRF, jetons
+> non devinables), mais elle sera dégradée à des fins d'exercice. Ne jamais
+> déployer en production.
+
+## Fonctionnalités
+
+Implémenté dans cette première itération :
+
+- **Créer un ticket** publiquement (`GET /tickets/new`, `POST /tickets`).
+- **Suivre un ticket** via son **URL privée** non devinable
+  (`GET /tickets/{token}`).
+- **Persistance** en base (SQLite par défaut, PostgreSQL en option).
+
+Prévu ensuite :
+
+- Liste des tickets **par statut**.
+- **Changement de statut** réservé aux **techniciens connectés**, toujours
+  accompagné d'un commentaire (table `ticket_comments` déjà créée).
+- Authentification technicien.
+- Ajout (contrôlé) de vulnérabilités : SQLi, XSS, IDOR, CSRF, jeton faible, etc.
+
+## Architecture (3 tiers / MVC)
+
+```
+Controller   internal/handler     → parse la requête, appelle le service, rend la vue
+Service      internal/service     → règles métier (validation, jeton public)
+Data         internal/store       → SQL brut via database/sql, sans ORM
+             ├── dialecte SQLite (défaut)
+             └── dialecte PostgreSQL
+View         internal/view        → templates HTML (html/template), rendu serveur
+Web          web/                 → templates + ressources statiques vendorées
+```
+
+- **Routeur** : `net/http` + `ServeMux` (patterns méthode + variables, Go ≥ 1.22).
+- **Base de données** : `database/sql`, SQL à la main. Le même code est utilisé
+  pour SQLite et PostgreSQL via un **dialecte** qui gère les marqueurs de
+  paramètres (`?` vs `$n`) et les différences de DDL.
+- **Front** : HTML rendu côté serveur, style **Tailwind CSS**, interactions
+  **HTMX** (vendorées localement) et un peu de JavaScript vanilla.
+
+## Prérequis
+
+- **Go** 1.27+ (testé avec 1.27.3).
+- **Tailwind CSS standalone CLI** v3.4.17 — uniquement pour régénérer le CSS
+  vendoré (aucun Node.js requis).
+- **Gremlins** — pour le mutation testing (voir ci-dessous).
+
+## Démarrage rapide
+
+```bash
+# dépendances
+go mod download
+
+# (optionnel) créer le dossier de données SQLite
+mkdir -p data
+
+# lancer l'application (config.yaml par défaut, SQLite)
+make run
+```
+
+L'application écoute sur `http://localhost:8080`.
+
+1. Ouvrir `http://localhost:8080/tickets/new`.
+2. Remplir le formulaire et créer le ticket.
+3. Vous êtes redirigé vers `http://localhost:8080/tickets/<jeton>` : **conservez
+   cette URL**, elle est le seul moyen de suivre le ticket.
+
+## Configuration
+
+La configuration se trouve dans `config.yaml` (chemin surchargeable via la
+variable d'environnement `TICKETING_CONFIG`).
+
+```yaml
+server:
+  addr: ":8080"
+
+database:
+  driver: "sqlite"            # sqlite (défaut) ou postgres
+  sqlite:
+    path: "data/ticketing.db"
+  postgres:
+    dsn: "postgres://ticketing:ticketing@localhost:5432/ticketing?sslmode=disable"
+
+logging:
+  level: "info"
+```
+
+### Basculer sur PostgreSQL
+
+1. Définir `database.driver: postgres` et la bonne `dsn`.
+2. Relancer : les tables sont créées automatiquement au démarrage.
+
+## Ressources vendorées
+
+Toutes les ressources sont servies localement, jamais depuis un CDN :
+
+| Ressource | Version | Fichier |
+|---|---|---|
+| Tailwind CSS | v3.4.17 (standalone CLI) | `web/static/vendor/tailwind.css` |
+| HTMX | 2.0.4 | `web/static/vendor/htmx.min.js` |
+| JS vanilla | — | `web/static/app.js` |
+
+Régénérer le CSS après une modification des templates :
+
+```bash
+make tailwind
+```
+
+Cette cible requiert le binaire `tailwindcss` (standalone CLI) dans le `PATH`.
+Téléchargement : <https://github.com/tailwindlabs/tailwindcss/releases/tag/v3.4.17>
+(prendre `tailwindcss-linux-x64`, puis `chmod +x` et placer dans le `PATH`).
+
+## Tests & qualité
+
+voir **[TESTING.md](TESTING.md)** pour les conditions détaillées.
+
+```bash
+make test       # tests + couverture, échoue si < 100%
+make mutation   # mutation testing Gremlins (100% efficacy, 100% mutant coverage)
+make ci         # test puis mutation
+```
+
+## Outils de développement
+
+### Gremlins (mutation testing)
+
+Installation :
+
+```bash
+# via le Makefile
+make tools
+
+# ou directement
+go install github.com/go-gremlins/gremlins/cmd/gremlins@latest
+```
+
+Le binaire est installé dans `$(go env GOBIN)` (ou `$(go env GOPATH)/bin` si
+`GOBIN` n'est pas défini). Assurez-vous que ce dossier est dans votre `PATH`, ou
+laissez le `Makefile` résoudre automatiquement le chemin (`make mutation`).
+
+Vérification :
+
+```bash
+gremlins --version
+```
+
+Alternative (non retenue par défaut) : binaire précompilé (`.deb`/`.rpm`),
+`brew install gremlins` (macOS), ou image Docker
+`gogremlins/gremlins`.
+
+## Commandes Make
+
+| Commande | Description |
+|---|---|
+| `make run` | démarre l'application |
+| `make build` | compile le binaire dans `bin/ticketing` |
+| `make test` | tests + couverture (100 % exigé) |
+| `make mutation` | mutation testing (100 % exigé) |
+| `make ci` | `test` puis `mutation` |
+| `make tools` | installe les outils de dev (gremlins) |
+| `make tailwind` | régénère le CSS Tailwind vendoré |
+| `make fmt` / `make vet` / `make tidy` | formatage / analyse / go.mod |
+
+## Structure du projet
+
+```
+.
+├── main.go                     # point d'entrée (délègue à internal/app)
+├── config.yaml
+├── Makefile
+├── .gremlins.yaml              # config mutation testing
+├── internal/
+│   ├── app/                    # assemblage & démarrage du serveur
+│   ├── config/                 # chargement de la config YAML
+│   ├── model/                  # entités (Ticket, Status, Comment)
+│   ├── random/                 # jetons aléatoires (crypto/rand)
+│   ├── store/                  # persistance SQL + dialectes
+│   ├── service/                # logique métier
+│   ├── handler/                # contrôleurs HTTP + CSRF
+│   └── view/                   # rendu des templates
+├── web/
+│   ├── templates/              # vues HTML
+│   └── static/                 # ressources vendorées + templates Tailwind
+└── scripts/check-coverage.sh   # garde-fou couverture 100%
+```

@@ -1,0 +1,53 @@
+{{- define "new_ticket" -}}
+<!DOCTYPE html>
+<html lang="fr">
+{{ template "head" . }}
+<body class="min-h-screen bg-slate-50 text-slate-800">
+  {{ template "nav" . }}
+  <main class="mx-auto max-w-3xl px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-900">Créer un ticket</h1>
+    <p class="mt-1 text-sm text-slate-500">
+      Décrivez votre problème. Une URL privée vous sera fournie pour suivre son avancement.
+    </p>
+
+    {{ if .Error }}
+    <div class="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ .Error }}</div>
+    {{ end }}
+
+    <form method="post" action="/tickets" class="mt-6 space-y-5">
+      <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+
+      <div>
+        <label for="title" class="block text-sm font-medium text-slate-700">Titre</label>
+        <input id="title" name="title" required maxlength="120" value="{{ .Title }}"
+               class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none">
+      </div>
+
+      <div>
+        <label for="description" class="block text-sm font-medium text-slate-700">Description</label>
+        <textarea id="description" name="description" required rows="6"
+                  class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none">{{ .Description }}</textarea>
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div>
+          <label for="reporter_name" class="block text-sm font-medium text-slate-700">Votre nom (optionnel)</label>
+          <input id="reporter_name" name="reporter_name" value="{{ .ReporterName }}"
+                 class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+          <label for="reporter_email" class="block text-sm font-medium text-slate-700">Votre email (optionnel)</label>
+          <input id="reporter_email" name="reporter_email" type="email" value="{{ .ReporterEmail }}"
+                 class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none">
+        </div>
+      </div>
+
+      <button type="submit"
+              class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-500">
+        Créer le ticket
+      </button>
+    </form>
+  </main>
+</body>
+</html>
+{{- end -}}

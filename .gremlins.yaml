@@ -1,0 +1,45 @@
+# Configuration de Gremlins (mutation testing).
+#
+# Règles du projet (voir TESTING.md) :
+#  - tous les mutateurs sont activés (aucun désactivé) ;
+#  - aucun fichier n'est exclu (exclude-files vide) ;
+#  - les seuils sont bloquants à 100% (efficacy et mutant-coverage) ;
+#  - aucun mutant ne doit être ignoré.
+
+unleash:
+  threshold:
+    # ATTENTION: dans le fichier de configuration, gremlins attend des
+    # FRACTIONS (1 = 100%), alors que les flags CLI --threshold-efficacy /
+    # --threshold-mcover attendent des POURCENTAGES (100 = 100%).
+    # Test efficacy = KILLED / (KILLED + LIVED)
+    efficacy: 1
+    # Mutant coverage = (KILLED + LIVED) / (KILLED + LIVED + NOT_COVERED)
+    mutant-coverage: 1
+  # Les tests mutants recompilent le paquet à chaque fois : un coefficient
+  # généreux évite des faux "TIMED OUT". (défaut gremlins: 5)
+  timeout-coefficient: 100
+  exclude-files: []
+
+mutants:
+  arithmetic-base:
+    enabled: true
+  conditionals-boundary:
+    enabled: true
+  conditionals-negation:
+    enabled: true
+  increment-decrement:
+    enabled: true
+  invert-assignments:
+    enabled: true
+  invert-bitwise:
+    enabled: true
+  invert-bwassign:
+    enabled: true
+  invert-negatives:
+    enabled: true
+  invert-logical:
+    enabled: true
+  invert-loopctrl:
+    enabled: true
+  remove-self-assignments:
+    enabled: true

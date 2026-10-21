@@ -1,0 +1,20 @@
+# Configuration de l'application de ticketing.
+server:
+  # Adresse d'écoute du serveur HTTP.
+  addr: ":8080"
+
+database:
+  # Driver à utiliser : "sqlite" (défaut) ou "postgres".
+  driver: "sqlite"
+
+  sqlite:
+    # Chemin du fichier de base de données SQLite.
+    path: "data/ticketing.db"
+
+  postgres:
+    # Chaîne de connexion PostgreSQL (utilisée si driver = "postgres").
+    dsn: "postgres://ticketing:ticketing@localhost:5432/ticketing?sslmode=disable"
+
+logging:
+  # Niveau de log : "debug", "info", "warn", "error".
+  level: "info"

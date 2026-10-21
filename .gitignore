@@ -1,0 +1,23 @@
+# Binaires / build
+/ticketing
+/bin/
+
+# Données locales (base SQLite)
+/data/*
+!/data/.gitkeep
+*.db
+*.db-shm
+*.db-wal
+
+# Couverture & mutation
+coverage.out
+coverage.html
+mutation.json
+
+# Config locale
+config.local.yaml
+
+# Éditeurs / OS
+.DS_Store
+.idea/
+.vscode/
