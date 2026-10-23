@@ -67,7 +67,7 @@ func TestMigrateCreatesTables(t *testing.T) {
 		t.Fatalf("Migrate returned error: %v", err)
 	}
 
-	for _, table := range []string{"tickets", "ticket_comments"} {
+	for _, table := range []string{"tickets", "ticket_comments", "operators", "sessions"} {
 		var name string
 		row := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name = ?", table)
 		if err := row.Scan(&name); err != nil {

@@ -1,0 +1,32 @@
+{{- define "list_tickets" -}}
+<!DOCTYPE html>
+<html lang="fr">
+{{ template "head" . }}
+<body class="min-h-screen bg-slate-50 text-slate-800">
+  {{ template "opnav" . }}
+  <main class="mx-auto max-w-3xl px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-900">Tickets</h1>
+    <p class="mt-1 text-sm text-slate-500">Tous les tickets, du plus récent au plus ancien.</p>
+
+    {{ if .Tickets }}
+    <ul class="mt-6 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-sm">
+      {{ range .Tickets }}
+      <li class="flex items-start justify-between gap-4 px-4 py-3">
+        <div>
+          <a href="/tickets/{{ .PublicToken }}" class="font-medium text-indigo-600 hover:text-indigo-500">{{ .Title }}</a>
+          <p class="text-xs text-slate-500">Mis à jour le {{ formatTime .UpdatedAt }}</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-3">
+          <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">{{ .Status }}</span>
+          <a href="/tickets/{{ .PublicToken }}/edit" class="text-sm font-medium text-slate-600 hover:text-slate-900">Modifier</a>
+        </div>
+      </li>
+      {{ end }}
+    </ul>
+    {{ else }}
+    <p class="mt-6 rounded-md border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">Aucun ticket pour l'instant.</p>
+    {{ end }}
+  </main>
+</body>
+</html>
+{{- end -}}

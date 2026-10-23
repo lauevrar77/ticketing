@@ -8,8 +8,8 @@ devenir, une application de production.
 
 > ⚠️ **Avertissement** : projet pédagogique. La sécurité de base est correcte
 > pour l'instant (requêtes paramétrées, échappement des templates, CSRF, jetons
-> non devinables), mais elle sera dégradée à des fins d'exercice. Ne jamais
-> déployer en production.
+> non devinables, mots de passe hachés PBKDF2, sessions), mais elle sera dégradée
+> à des fins d'exercice. Ne jamais déployer en production.
 
 ## Fonctionnalités
 
@@ -17,15 +17,20 @@ Implémenté dans cette première itération :
 
 - **Créer un ticket** publiquement (`GET /tickets/new`, `POST /tickets`).
 - **Suivre un ticket** via son **URL privée** non devinable
-  (`GET /tickets/{token}`).
+  (`GET /tickets/{token}`), avec l'**historique des commentaires** (statut et
+  date de chaque intervention).
+- **Connexion opérateur** (`GET /login`, `POST /login`, `POST /logout`) : les
+  opérateurs s'authentifient avec un email et un mot de passe (haché PBKDF2).
+- **Espace technicien** : un opérateur connecté peut **lister** tous les tickets
+  (`GET /tickets`) et **modifier** leur **statut** en l'accompagnant d'un
+  **commentaire** obligatoire (`GET`/`POST /tickets/{token}/edit`).
 - **Persistance** en base (SQLite par défaut, PostgreSQL en option).
 
 Prévu ensuite :
 
-- Liste des tickets **par statut**.
-- **Changement de statut** réservé aux **techniciens connectés**, toujours
-  accompagné d'un commentaire (table `ticket_comments` déjà créée).
-- Authentification technicien.
+- **Création d'opérateurs** (l'opérateur initial est pour l'instant créé par
+  *seed* au démarrage, voir plus bas).
+- Liste des tickets **filtrée par statut**.
 - Ajout (contrôlé) de vulnérabilités : SQLi, XSS, IDOR, CSRF, jeton faible, etc.
 
 ## Architecture (3 tiers / MVC)
@@ -74,6 +79,10 @@ L'application écoute sur `http://localhost:8080`.
 3. Vous êtes redirigé vers `http://localhost:8080/tickets/<jeton>` : **conservez
    cette URL**, elle est le seul moyen de suivre le ticket.
 
+Côté support : ouvrir `http://localhost:8080/login` et se connecter avec
+l'opérateur initial (voir *seed* ci-dessous), puis gérer les tickets depuis
+`http://localhost:8080/tickets`.
+
 ## Configuration
 
 La configuration se trouve dans `config.yaml` (chemin surchargeable via la
@@ -92,7 +101,22 @@ database:
 
 logging:
   level: "info"
+
+auth:
+  session_ttl: "24h"          # durée de vie d'une session opérateur
+  seed:                       # opérateur créé si la table operators est vide
+    email: "operateur@ifapme.be"
+    password: "password"
+    first_name: "Opérateur"
+    last_name: "Défaut"
 ```
+
+### Opérateur initial (seed)
+
+La création d'opérateurs n'est pas encore exposée. Pour pouvoir se connecter,
+l'application crée **un opérateur initial** au démarrage **si aucun opérateur
+n'existe** encore, à partir de `auth.seed`. Les identifiants par défaut sont
+`operateur@ifapme.be` / `password` : à changer en dehors du cadre pédagogique.
 
 ### Basculer sur PostgreSQL
 
@@ -181,14 +205,15 @@ Alternative (non retenue par défaut) : binaire précompilé (`.deb`/`.rpm`),
 ├── internal/
 │   ├── app/                    # assemblage & démarrage du serveur
 │   ├── config/                 # chargement de la config YAML
-│   ├── model/                  # entités (Ticket, Status, Comment)
+│   ├── model/                  # entités (Ticket, Status, Comment, Operator, Session)
+│   ├── password/              # hachage/vérification PBKDF2 des mots de passe
 │   ├── random/                 # jetons aléatoires (crypto/rand)
 │   ├── store/                  # persistance SQL + dialectes
-│   ├── service/                # logique métier
+│   ├── service/                # logique métier (tickets + authentification)
 │   ├── handler/                # contrôleurs HTTP + CSRF
 │   └── view/                   # rendu des templates
 ├── web/
-│   ├── templates/              # vues HTML
+│   ├── templates/              # vues HTML (dont auth/ pour la connexion)
 │   └── static/                 # ressources vendorées + templates Tailwind
 └── scripts/check-coverage.sh   # garde-fou couverture 100%
 ```

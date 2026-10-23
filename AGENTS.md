@@ -79,6 +79,6 @@ Voir **[TESTING.md](TESTING.md)** pour le détail. En résumé :
 ## Sécurité (état actuel, à préserver tant qu'aucune consigne ne dit le contraire)
 
 Requêtes **paramétrées**, auto-échappement `html/template`, jeton public généré
-avec `crypto/rand`, protection **CSRF** maison, validation des entrées. Ces
-protections sont des cibles d'exercices futurs : ne pas les renforcer
-spontanément.
+avec `crypto/rand`, mots de passe hachés en **PBKDF2**, sessions opérateur en
+base, protection **CSRF** maison, validation des entrées. Ces protections sont
+des cibles d'exercices futurs : ne pas les renforcer spontanément.

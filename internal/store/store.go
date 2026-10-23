@@ -11,13 +11,38 @@ import (
 	"osl.ifapme.be/internal/model"
 )
 
-// ErrNotFound est renvoyé lorsqu'un ticket n'existe pas.
-var ErrNotFound = errors.New("ticket not found")
+// ErrNotFound est renvoyé lorsqu'un enregistrement demandé n'existe pas.
+var ErrNotFound = errors.New("not found")
 
 // TicketStore décrit les opérations de persistance des tickets.
 type TicketStore interface {
 	CreateTicket(ctx context.Context, t *model.Ticket) error
 	GetTicketByToken(ctx context.Context, token string) (*model.Ticket, error)
+	ListTickets(ctx context.Context) ([]*model.Ticket, error)
+	UpdateTicketWithComment(ctx context.Context, ticketID int64, c *model.Comment) error
+	ListComments(ctx context.Context, ticketID int64) ([]*model.Comment, error)
+}
+
+// OperatorStore décrit les opérations de persistance des opérateurs.
+type OperatorStore interface {
+	CreateOperator(ctx context.Context, o *model.Operator) error
+	GetOperatorByEmail(ctx context.Context, email string) (*model.Operator, error)
+	GetOperatorByID(ctx context.Context, id int64) (*model.Operator, error)
+	CountOperators(ctx context.Context) (int, error)
+}
+
+// SessionStore décrit les opérations de persistance des sessions.
+type SessionStore interface {
+	CreateSession(ctx context.Context, s *model.Session) error
+	GetSession(ctx context.Context, token string) (*model.Session, error)
+	DeleteSession(ctx context.Context, token string) error
+}
+
+// Store regroupe toutes les opérations de persistance de l'application.
+type Store interface {
+	TicketStore
+	OperatorStore
+	SessionStore
 }
 
 // Open crée un pool de connexions pour le driver demandé et renvoie le dialecte

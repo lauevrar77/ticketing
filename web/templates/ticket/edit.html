@@ -1,0 +1,46 @@
+{{- define "edit_ticket" -}}
+<!DOCTYPE html>
+<html lang="fr">
+{{ template "head" . }}
+<body class="min-h-screen bg-slate-50 text-slate-800">
+  {{ template "opnav" . }}
+  <main class="mx-auto max-w-3xl px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-900">{{ .Ticket.Title }}</h1>
+    <p class="mt-1 text-sm text-slate-500">Statut actuel : {{ .Ticket.Status }}</p>
+
+    {{ if .Error }}
+    <div class="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ .Error }}</div>
+    {{ end }}
+
+    <form method="post" action="/tickets/{{ .Ticket.PublicToken }}/edit" class="mt-6 space-y-5">
+      <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+
+      <div>
+        <label for="status" class="block text-sm font-medium text-slate-700">Nouveau statut</label>
+        <select id="status" name="status"
+                class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none">
+          <option value="new" {{ if eq .Ticket.Status "new" }}selected{{ end }}>Nouveau</option>
+          <option value="in_progress" {{ if eq .Ticket.Status "in_progress" }}selected{{ end }}>En cours</option>
+          <option value="resolved" {{ if eq .Ticket.Status "resolved" }}selected{{ end }}>Résolu</option>
+          <option value="closed" {{ if eq .Ticket.Status "closed" }}selected{{ end }}>Fermé</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="comment" class="block text-sm font-medium text-slate-700">Commentaire (obligatoire)</label>
+        <textarea id="comment" name="comment" required rows="5"
+                  class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none">{{ .Comment }}</textarea>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button type="submit"
+                class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-500">
+          Enregistrer
+        </button>
+        <a href="/tickets" class="text-sm font-medium text-slate-600 hover:text-slate-900">Annuler</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>
+{{- end -}}

@@ -1,7 +1,9 @@
 package app
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,8 +15,12 @@ import (
 	"time"
 
 	"osl.ifapme.be/internal/config"
+	"osl.ifapme.be/internal/model"
+	"osl.ifapme.be/internal/password"
 	"osl.ifapme.be/internal/store"
 )
+
+var errSentinel = errors.New("boom")
 
 func testLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -84,8 +90,9 @@ func TestOpenDatabaseUnsupportedDriver(t *testing.T) {
 func TestBuildRouterSuccess(t *testing.T) {
 	cfg := sqliteConfig(t)
 	db := openTestDB(t, cfg)
+	sqlStore := store.NewSQLStore(db, store.SQLite)
 
-	router, err := buildRouter(db, store.SQLite, os.DirFS("../../web"), testLogger())
+	router, err := buildRouter(sqlStore, password.NewHasher(), cfg, os.DirFS("../../web"), testLogger())
 	if err != nil {
 		t.Fatalf("buildRouter returned error: %v", err)
 	}
@@ -97,13 +104,14 @@ func TestBuildRouterSuccess(t *testing.T) {
 func TestBuildRouterInvalidTemplates(t *testing.T) {
 	cfg := sqliteConfig(t)
 	db := openTestDB(t, cfg)
+	sqlStore := store.NewSQLStore(db, store.SQLite)
 
 	fsys := fstest.MapFS{
 		"templates/partials.html":   &fstest.MapFile{Data: []byte(`{{ define "p" }}{{ .Broken `)},
 		"templates/ticket/new.html": &fstest.MapFile{Data: []byte(`{{ define "x" }}x{{ end }}`)},
 	}
 
-	_, err := buildRouter(db, store.SQLite, fsys, testLogger())
+	_, err := buildRouter(sqlStore, password.NewHasher(), cfg, fsys, testLogger())
 	if err == nil {
 		t.Fatal("buildRouter should fail with invalid templates")
 	}
@@ -226,5 +234,162 @@ func TestRunEndToEndWithInvalidAddress(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "serve") {
 		t.Errorf("error = %v, want serve error", err)
+	}
+}
+
+type fakeHasher struct {
+	hash  string
+	err   error
+	got   string
+	calls int
+}
+
+func (h *fakeHasher) Hash(plain string) (string, error) {
+	h.calls++
+	h.got = plain
+	return h.hash, h.err
+}
+
+type fakeSeeder struct {
+	count     int
+	countErr  error
+	created   *model.Operator
+	createErr error
+}
+
+func (s *fakeSeeder) CountOperators(context.Context) (int, error) {
+	return s.count, s.countErr
+}
+
+func (s *fakeSeeder) CreateOperator(_ context.Context, o *model.Operator) error {
+	s.created = o
+	return s.createErr
+}
+
+func TestSeedOperatorCreatesWhenEmpty(t *testing.T) {
+	cfg := sqliteConfig(t)
+	db := openTestDB(t, cfg)
+	ctx := context.Background()
+	if err := store.Migrate(ctx, db, store.SQLite); err != nil {
+		t.Fatalf("Migrate returned error: %v", err)
+	}
+	sqlStore := store.NewSQLStore(db, store.SQLite)
+	hasher := &fakeHasher{hash: "hashed"}
+	seed := config.SeedConfig{
+		Email:     "seed@example.org",
+		Password:  "secret",
+		FirstName: "Ada",
+		LastName:  "Lovelace",
+	}
+
+	if err := seedOperator(ctx, sqlStore, hasher, seed, testLogger()); err != nil {
+		t.Fatalf("seedOperator returned error: %v", err)
+	}
+
+	if hasher.got != "secret" {
+		t.Errorf("hashed password = %q, want secret", hasher.got)
+	}
+
+	count, err := sqlStore.CountOperators(ctx)
+	if err != nil {
+		t.Fatalf("CountOperators returned error: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("operator count = %d, want 1", count)
+	}
+
+	operator, err := sqlStore.GetOperatorByEmail(ctx, seed.Email)
+	if err != nil {
+		t.Fatalf("GetOperatorByEmail returned error: %v", err)
+	}
+	if operator.PasswordHash != "hashed" {
+		t.Errorf("PasswordHash = %q, want hashed", operator.PasswordHash)
+	}
+	if operator.FirstName != "Ada" || operator.LastName != "Lovelace" {
+		t.Errorf("names = %q %q, want Ada Lovelace", operator.FirstName, operator.LastName)
+	}
+}
+
+func TestSeedOperatorSkipsWhenOperatorsExist(t *testing.T) {
+	seeder := &fakeSeeder{count: 1}
+	hasher := &fakeHasher{hash: "hashed"}
+
+	err := seedOperator(context.Background(), seeder, hasher, config.SeedConfig{Email: "a@b.c", Password: "x"}, testLogger())
+	if err != nil {
+		t.Fatalf("seedOperator returned error: %v", err)
+	}
+	if seeder.created != nil {
+		t.Error("no operator should be created when one already exists")
+	}
+	if hasher.calls != 0 {
+		t.Error("password should not be hashed when seeding is skipped")
+	}
+}
+
+func TestSeedOperatorSkipsWithoutEmail(t *testing.T) {
+	seeder := &fakeSeeder{}
+	hasher := &fakeHasher{hash: "hashed"}
+
+	err := seedOperator(context.Background(), seeder, hasher, config.SeedConfig{}, testLogger())
+	if err != nil {
+		t.Fatalf("seedOperator returned error: %v", err)
+	}
+	if seeder.created != nil {
+		t.Error("no operator should be created without a seed email")
+	}
+	if hasher.calls != 0 {
+		t.Error("password should not be hashed without a seed email")
+	}
+}
+
+func TestSeedOperatorCountError(t *testing.T) {
+	seeder := &fakeSeeder{countErr: errSentinel}
+
+	err := seedOperator(context.Background(), seeder, &fakeHasher{}, config.SeedConfig{Email: "a@b.c", Password: "x"}, testLogger())
+	if err == nil || !strings.Contains(err.Error(), "count operators") {
+		t.Errorf("error = %v, want count operators error", err)
+	}
+}
+
+func TestSeedOperatorHashError(t *testing.T) {
+	seeder := &fakeSeeder{}
+	hasher := &fakeHasher{err: errSentinel}
+
+	err := seedOperator(context.Background(), seeder, hasher, config.SeedConfig{Email: "a@b.c", Password: "x"}, testLogger())
+	if err == nil || !strings.Contains(err.Error(), "hash seed password") {
+		t.Errorf("error = %v, want hash seed password error", err)
+	}
+	if seeder.created != nil {
+		t.Error("no operator should be created when hashing fails")
+	}
+}
+
+func TestSeedOperatorCreateError(t *testing.T) {
+	seeder := &fakeSeeder{createErr: errSentinel}
+	hasher := &fakeHasher{hash: "hashed"}
+
+	err := seedOperator(context.Background(), seeder, hasher, config.SeedConfig{Email: "a@b.c", Password: "x"}, testLogger())
+	if err == nil || !strings.Contains(err.Error(), "create seed operator") {
+		t.Errorf("error = %v, want create seed operator error", err)
+	}
+}
+
+func TestRunSeedOperatorError(t *testing.T) {
+	cfg := sqliteConfig(t)
+	cfg.Auth = config.AuthConfig{
+		SessionTTL: "24h",
+		Seed:       config.SeedConfig{Email: "seed@example.org", Password: "secret"},
+	}
+	db := openTestDB(t, cfg)
+
+	// Table `operators` incompatible avec le schéma attendu : la migration la
+	// laisse telle quelle, mais l'insertion de l'opérateur initial échoue.
+	if _, err := db.ExecContext(context.Background(), "CREATE TABLE operators (bogus TEXT)"); err != nil {
+		t.Fatalf("create bogus operators table: %v", err)
+	}
+
+	err := run(cfg, db, store.SQLite, testLogger(), os.DirFS("../../web"))
+	if err == nil || !strings.Contains(err.Error(), "create seed operator") {
+		t.Errorf("error = %v, want create seed operator error", err)
 	}
 }

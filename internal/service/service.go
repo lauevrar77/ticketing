@@ -13,7 +13,7 @@ import (
 	"osl.ifapme.be/internal/store"
 )
 
-// Erreurs de validation exposées aux couches supérieures.
+// Erreurs exposées aux couches supérieures.
 var (
 	// ErrTitleRequired : le titre est manquant.
 	ErrTitleRequired = errors.New("title is required")
@@ -23,21 +23,37 @@ var (
 	ErrDescriptionRequired = errors.New("description is required")
 	// ErrInvalidToken : le jeton fourni est vide.
 	ErrInvalidToken = errors.New("invalid token")
+	// ErrInvalidCredentials : l'email est inconnu ou le mot de passe est erroné.
+	ErrInvalidCredentials = errors.New("invalid credentials")
+	// ErrInvalidSession : la session est absente, inconnue ou expirée.
+	ErrInvalidSession = errors.New("invalid session")
+	// ErrInvalidStatus : le statut fourni n'est pas un statut connu.
+	ErrInvalidStatus = errors.New("invalid status")
+	// ErrCommentRequired : le commentaire accompagnant la modification est vide.
+	ErrCommentRequired = errors.New("comment is required")
 )
 
 // MaxTitleLength est la longueur maximale autorisée pour un titre.
 const MaxTitleLength = 120
 
-// Service orchestre la création et la consultation des tickets.
+// PasswordHasher vérifie un mot de passe en clair contre son encodage.
+type PasswordHasher interface {
+	Verify(encoded, plain string) bool
+}
+
+// Service orchestre la création et la consultation des tickets, ainsi que
+// l'authentification et les sessions des opérateurs.
 type Service struct {
-	store  store.TicketStore
-	tokens random.Generator
-	now    func() time.Time
+	store      store.Store
+	tokens     random.Generator
+	hasher     PasswordHasher
+	now        func() time.Time
+	sessionTTL time.Duration
 }
 
 // New construit le service avec ses dépendances.
-func New(st store.TicketStore, tokens random.Generator, now func() time.Time) *Service {
-	return &Service{store: st, tokens: tokens, now: now}
+func New(st store.Store, tokens random.Generator, hasher PasswordHasher, now func() time.Time, sessionTTL time.Duration) *Service {
+	return &Service{store: st, tokens: tokens, hasher: hasher, now: now, sessionTTL: sessionTTL}
 }
 
 // Create valide la saisie, génère le jeton public et persiste le ticket.
@@ -76,6 +92,62 @@ func (s *Service) Get(ctx context.Context, token string) (*model.Ticket, error) 
 		return nil, ErrInvalidToken
 	}
 	return s.store.GetTicketByToken(ctx, token)
+}
+
+// ListTickets renvoie tous les tickets, du plus récent au plus ancien.
+func (s *Service) ListTickets(ctx context.Context) ([]*model.Ticket, error) {
+	tickets, err := s.store.ListTickets(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list tickets: %w", err)
+	}
+	return tickets, nil
+}
+
+// ListComments renvoie les commentaires d'un ticket, du plus ancien au plus
+// récent.
+func (s *Service) ListComments(ctx context.Context, ticketID int64) ([]*model.Comment, error) {
+	comments, err := s.store.ListComments(ctx, ticketID)
+	if err != nil {
+		return nil, fmt.Errorf("list comments: %w", err)
+	}
+	return comments, nil
+}
+
+// UpdateTicket change le statut d'un ticket et enregistre le commentaire qui
+// l'accompagne. Le statut doit être valide et le commentaire non vide.
+func (s *Service) UpdateTicket(ctx context.Context, token, author string, status model.Status, comment string) (*model.Ticket, error) {
+	ticket, err := s.Get(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	if !status.Valid() {
+		return nil, ErrInvalidStatus
+	}
+
+	body := strings.TrimSpace(comment)
+	if body == "" {
+		return nil, ErrCommentRequired
+	}
+
+	now := s.now()
+	entry := &model.Comment{
+		TicketID:  ticket.ID,
+		Author:    author,
+		Body:      body,
+		OldStatus: ticket.Status,
+		NewStatus: status,
+		CreatedAt: now,
+	}
+
+	if err := s.store.UpdateTicketWithComment(ctx, ticket.ID, entry); err != nil {
+		return nil, fmt.Errorf("update ticket: %w", err)
+	}
+
+	ticket.Status = status
+	ticket.UpdatedAt = now
+
+	return ticket, nil
 }
 
 func validateNew(in model.NewTicket) error {

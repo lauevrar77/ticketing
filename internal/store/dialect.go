@@ -81,5 +81,19 @@ func (d Dialect) Schema() []string {
 			"new_status TEXT NOT NULL DEFAULT ''," +
 			"created_at TEXT NOT NULL" +
 			")",
+		"CREATE TABLE IF NOT EXISTS operators (" +
+			"id " + pk + "," +
+			"email TEXT NOT NULL UNIQUE," +
+			"first_name TEXT NOT NULL DEFAULT ''," +
+			"last_name TEXT NOT NULL DEFAULT ''," +
+			"password_hash TEXT NOT NULL," +
+			"created_at TEXT NOT NULL" +
+			")",
+		"CREATE TABLE IF NOT EXISTS sessions (" +
+			"token TEXT PRIMARY KEY," +
+			"operator_id INTEGER NOT NULL REFERENCES operators(id)," +
+			"created_at TEXT NOT NULL," +
+			"expires_at TEXT NOT NULL" +
+			")",
 	}
 }

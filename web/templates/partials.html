@@ -13,7 +13,26 @@
 <header class="border-b border-slate-200 bg-white">
   <div class="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
     <a href="/tickets/new" class="text-lg font-semibold text-slate-900">Support&nbsp;Ticketing</a>
-    <a href="/tickets/new" class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500">Nouveau ticket</a>
+    <div class="flex items-center gap-2">
+      <a href="/tickets" class="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">Espace&nbsp;technicien</a>
+      <a href="/tickets/new" class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500">Nouveau ticket</a>
+    </div>
+  </div>
+</header>
+{{- end -}}
+
+{{- define "opnav" -}}
+<header class="border-b border-slate-200 bg-white">
+  <div class="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
+    <a href="/tickets" class="text-lg font-semibold text-slate-900">Support&nbsp;Ticketing</a>
+    <div class="flex items-center gap-2">
+      {{ if .Operator }}<span class="text-sm text-slate-500">{{ .Operator.FullName }}</span>{{ end }}
+      <a href="/tickets/new" class="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">Nouveau ticket</a>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+        <button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100">Déconnexion</button>
+      </form>
+    </div>
   </div>
 </header>
 {{- end -}}

@@ -31,6 +31,26 @@
       </dl>
     </article>
 
+    {{ if .Comments }}
+    <section class="mt-6">
+      <h2 class="text-lg font-semibold text-slate-900">Commentaires</h2>
+      <ul class="mt-3 space-y-3">
+        {{ range .Comments }}
+        <li class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="flex items-center justify-between text-sm text-slate-500">
+            <span class="font-medium text-slate-700">{{ if .Author }}{{ .Author }}{{ else }}Support{{ end }}</span>
+            <span>{{ formatTime .CreatedAt }}</span>
+          </div>
+          {{ if .NewStatus }}
+          <p class="mt-1 text-xs text-slate-500">Statut : {{ .OldStatus }} → {{ .NewStatus }}</p>
+          {{ end }}
+          <p class="mt-2 whitespace-pre-wrap text-slate-700">{{ .Body }}</p>
+        </li>
+        {{ end }}
+      </ul>
+    </section>
+    {{ end }}
+
     <div class="mt-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
       Conservez cette URL privée pour suivre votre ticket :
       <span class="font-mono">{{ .PublicURL }}</span>

@@ -16,6 +16,12 @@ import (
 type Service interface {
 	Create(ctx context.Context, in model.NewTicket) (*model.Ticket, error)
 	Get(ctx context.Context, token string) (*model.Ticket, error)
+	ListTickets(ctx context.Context) ([]*model.Ticket, error)
+	ListComments(ctx context.Context, ticketID int64) ([]*model.Comment, error)
+	UpdateTicket(ctx context.Context, token, author string, status model.Status, comment string) (*model.Ticket, error)
+	Login(ctx context.Context, email, password string) (string, *model.Operator, error)
+	Logout(ctx context.Context, token string) error
+	OperatorForSession(ctx context.Context, token string) (*model.Operator, error)
 }
 
 // Renderer rend les vues HTML.
@@ -44,7 +50,13 @@ func (h *Handler) Routes(webFS fs.FS) http.Handler {
 	mux.HandleFunc("GET /", h.Home)
 	mux.HandleFunc("GET /tickets/new", h.NewTicket)
 	mux.HandleFunc("POST /tickets", h.CreateTicket)
+	mux.HandleFunc("GET /tickets", h.requireOperator(h.ListTickets))
 	mux.HandleFunc("GET /tickets/{token}", h.ShowTicket)
+	mux.HandleFunc("GET /tickets/{token}/edit", h.requireOperator(h.EditTicket))
+	mux.HandleFunc("POST /tickets/{token}/edit", h.requireOperator(h.UpdateTicket))
+	mux.HandleFunc("GET /login", h.LoginForm)
+	mux.HandleFunc("POST /login", h.Login)
+	mux.HandleFunc("POST /logout", h.requireOperator(h.Logout))
 	mux.Handle("GET /static/", http.FileServerFS(webFS))
 	return mux
 }

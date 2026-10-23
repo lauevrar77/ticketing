@@ -16,6 +16,9 @@ func validFS() fstest.MapFS {
 		"templates/ticket/new.html": &fstest.MapFile{
 			Data: []byte(`{{ define "page" }}{{ template "partial" . }}{{ end }}`),
 		},
+		"templates/auth/login.html": &fstest.MapFile{
+			Data: []byte(`{{ define "login" }}login{{ end }}`),
+		},
 	}
 }
 
