@@ -22,6 +22,10 @@ type Service interface {
 	Login(ctx context.Context, email, password string) (string, *model.Operator, error)
 	Logout(ctx context.Context, token string) error
 	OperatorForSession(ctx context.Context, token string) (*model.Operator, error)
+	ChangePassword(ctx context.Context, operatorID int64, current, newPassword string) error
+	ListOperators(ctx context.Context) ([]*model.Operator, error)
+	SetOperatorActive(ctx context.Context, actorID, targetID int64, active bool) error
+	CreateOperator(ctx context.Context, in model.NewOperator) (*model.Operator, string, error)
 }
 
 // Renderer rend les vues HTML.
@@ -57,6 +61,13 @@ func (h *Handler) Routes(webFS fs.FS) http.Handler {
 	mux.HandleFunc("GET /login", h.LoginForm)
 	mux.HandleFunc("POST /login", h.Login)
 	mux.HandleFunc("POST /logout", h.requireOperator(h.Logout))
+	mux.HandleFunc("GET /operators", h.requireOperator(h.ListOperators))
+	mux.HandleFunc("GET /operators/new", h.requireOperator(h.NewOperator))
+	mux.HandleFunc("POST /operators", h.requireOperator(h.CreateOperator))
+	mux.HandleFunc("POST /operators/{id}/activate", h.requireOperator(h.ActivateOperator))
+	mux.HandleFunc("POST /operators/{id}/deactivate", h.requireOperator(h.DeactivateOperator))
+	mux.HandleFunc("GET /account/password", h.requireOperator(h.PasswordForm))
+	mux.HandleFunc("POST /account/password", h.requireOperator(h.ChangePassword))
 	mux.Handle("GET /static/", http.FileServerFS(webFS))
 	return mux
 }

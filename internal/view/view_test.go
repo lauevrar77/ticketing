@@ -19,6 +19,12 @@ func validFS() fstest.MapFS {
 		"templates/auth/login.html": &fstest.MapFile{
 			Data: []byte(`{{ define "login" }}login{{ end }}`),
 		},
+		"templates/operator/list.html": &fstest.MapFile{
+			Data: []byte(`{{ define "list_operators" }}list{{ end }}`),
+		},
+		"templates/account/password.html": &fstest.MapFile{
+			Data: []byte(`{{ define "password" }}password{{ end }}`),
+		},
 	}
 }
 

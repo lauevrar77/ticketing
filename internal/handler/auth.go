@@ -128,6 +128,14 @@ func operatorFrom(r *http.Request) *model.Operator {
 	return operator
 }
 
+// operatorID renvoie l'identifiant de l'opérateur placé dans le contexte, ou 0.
+func operatorID(r *http.Request) int64 {
+	if operator := operatorFrom(r); operator != nil {
+		return operator.ID
+	}
+	return 0
+}
+
 // sessionToken lit le jeton de session du cookie, ou une chaîne vide.
 func sessionToken(r *http.Request) string {
 	cookie, err := r.Cookie(sessionCookieName)

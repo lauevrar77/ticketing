@@ -19,7 +19,7 @@ type Renderer struct {
 func New(fsys fs.FS) (*Renderer, error) {
 	tmpl, err := template.New("app").
 		Funcs(template.FuncMap{"formatTime": formatTime}).
-		ParseFS(fsys, "templates/*.html", "templates/ticket/*.html", "templates/auth/*.html")
+		ParseFS(fsys, "templates/*.html", "templates/ticket/*.html", "templates/auth/*.html", "templates/operator/*.html", "templates/account/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse templates: %w", err)
 	}

@@ -53,6 +53,15 @@ func (d Dialect) Rebind(query string) string {
 	return b.String()
 }
 
+// ColumnExistsQuery renvoie une requête comptant les colonnes de `table`
+// portant le nom passé en paramètre (`?`). Sert aux migrations additives.
+func (d Dialect) ColumnExistsQuery(table string) string {
+	if d == Postgres {
+		return "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = '" + table + "' AND column_name = ?"
+	}
+	return "SELECT COUNT(*) FROM pragma_table_info('" + table + "') WHERE name = ?"
+}
+
 // Schema renvoie les instructions DDL créant les tables du dialecte.
 func (d Dialect) Schema() []string {
 	pk := "INTEGER PRIMARY KEY AUTOINCREMENT"
@@ -87,6 +96,7 @@ func (d Dialect) Schema() []string {
 			"first_name TEXT NOT NULL DEFAULT ''," +
 			"last_name TEXT NOT NULL DEFAULT ''," +
 			"password_hash TEXT NOT NULL," +
+			"active INTEGER NOT NULL DEFAULT 1," +
 			"created_at TEXT NOT NULL" +
 			")",
 		"CREATE TABLE IF NOT EXISTS sessions (" +

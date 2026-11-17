@@ -48,6 +48,21 @@ func TestRebindPostgresWithoutPlaceholders(t *testing.T) {
 	}
 }
 
+func TestColumnExistsQuery(t *testing.T) {
+	sqliteQuery := SQLite.ColumnExistsQuery("operators")
+	if !strings.Contains(sqliteQuery, "pragma_table_info('operators')") {
+		t.Errorf("SQLite.ColumnExistsQuery = %q, want pragma_table_info", sqliteQuery)
+	}
+
+	pgQuery := Postgres.ColumnExistsQuery("operators")
+	if !strings.Contains(pgQuery, "information_schema.columns") {
+		t.Errorf("Postgres.ColumnExistsQuery = %q, want information_schema", pgQuery)
+	}
+	if !strings.Contains(pgQuery, "table_name = 'operators'") {
+		t.Errorf("Postgres.ColumnExistsQuery = %q, want table_name filter", pgQuery)
+	}
+}
+
 func TestSchemaUsesDialectSpecificPrimaryKey(t *testing.T) {
 	sqliteSchema := strings.Join(SQLite.Schema(), "\n")
 	if !strings.Contains(sqliteSchema, "INTEGER PRIMARY KEY AUTOINCREMENT") {

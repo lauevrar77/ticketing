@@ -129,6 +129,7 @@ func seedOperator(ctx context.Context, st operatorSeeder, hasher passwordHasher,
 		FirstName:    seed.FirstName,
 		LastName:     seed.LastName,
 		PasswordHash: hash,
+		Active:       true,
 		CreatedAt:    time.Now(),
 	}
 	if err := st.CreateOperator(ctx, operator); err != nil {

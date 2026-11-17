@@ -28,7 +28,10 @@ type OperatorStore interface {
 	CreateOperator(ctx context.Context, o *model.Operator) error
 	GetOperatorByEmail(ctx context.Context, email string) (*model.Operator, error)
 	GetOperatorByID(ctx context.Context, id int64) (*model.Operator, error)
+	ListOperators(ctx context.Context) ([]*model.Operator, error)
 	CountOperators(ctx context.Context) (int, error)
+	UpdateOperatorPassword(ctx context.Context, id int64, passwordHash string) error
+	SetOperatorActive(ctx context.Context, id int64, active bool) error
 }
 
 // SessionStore décrit les opérations de persistance des sessions.
@@ -76,12 +79,57 @@ func parseDialect(driver string) (Dialect, error) {
 	}
 }
 
-// Migrate crée les tables nécessaires si elles n'existent pas encore.
+// columnAddition décrit l'ajout idempotent d'une colonne à une table existante
+// (les CREATE TABLE IF NOT EXISTS ne modifient pas les tables déjà créées).
+type columnAddition struct {
+	table      string
+	column     string
+	definition string
+}
+
+var columnAdditions = []columnAddition{
+	{
+		table:      "operators",
+		column:     "active",
+		definition: "ALTER TABLE operators ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+	},
+}
+
+// Migrate crée les tables nécessaires si elles n'existent pas encore, puis
+// ajoute les colonnes manquantes sur les tables existantes.
 func Migrate(ctx context.Context, db *sql.DB, dialect Dialect) error {
 	for _, statement := range dialect.Schema() {
 		if _, err := db.ExecContext(ctx, statement); err != nil {
 			return fmt.Errorf("apply migration: %w", err)
 		}
 	}
+
+	return applyColumnAdditions(ctx, db, dialect, columnAdditions)
+}
+
+// applyColumnAdditions ajoute chaque colonne manquante d'une liste.
+func applyColumnAdditions(ctx context.Context, db *sql.DB, dialect Dialect, additions []columnAddition) error {
+	for _, addition := range additions {
+		exists, err := columnExists(ctx, db, dialect, addition.table, addition.column)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			if _, err := db.ExecContext(ctx, addition.definition); err != nil {
+				return fmt.Errorf("add column %s.%s: %w", addition.table, addition.column, err)
+			}
+		}
+	}
+
 	return nil
+}
+
+// columnExists indique si `table` possède déjà une colonne `column`.
+func columnExists(ctx context.Context, db *sql.DB, dialect Dialect, table, column string) (bool, error) {
+	var count int
+	query := dialect.Rebind(dialect.ColumnExistsQuery(table))
+	if err := db.QueryRowContext(ctx, query, column).Scan(&count); err != nil {
+		return false, fmt.Errorf("check column %s.%s: %w", table, column, err)
+	}
+	return count > 0, nil
 }

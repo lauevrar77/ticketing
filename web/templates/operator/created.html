@@ -1,0 +1,34 @@
+{{- define "created_operator" -}}
+<!DOCTYPE html>
+<html lang="fr">
+{{ template "head" . }}
+<body class="min-h-screen bg-slate-50 text-slate-800">
+  {{ template "opnav" . }}
+  <main class="mx-auto max-w-3xl px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-900">Opérateur créé</h1>
+
+    <article class="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+        <div>
+          <dt class="font-medium text-slate-600">Email</dt>
+          <dd class="font-mono">{{ .Created.Email }}</dd>
+        </div>
+        <div>
+          <dt class="font-medium text-slate-600">Nom</dt>
+          <dd>{{ if .Created.FullName }}{{ .Created.FullName }}{{ else }}(sans nom){{ end }}</dd>
+        </div>
+      </dl>
+    </article>
+
+    <div class="mt-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+      Mot de passe généré — <strong>notez-le maintenant, il ne sera plus affiché</strong> :
+      <div class="mt-1 font-mono text-base">{{ .Password }}</div>
+    </div>
+
+    <div class="mt-6">
+      <a href="/operators" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">Retour à la liste des opérateurs</a>
+    </div>
+  </main>
+</body>
+</html>
+{{- end -}}

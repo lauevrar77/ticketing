@@ -31,13 +31,25 @@ var (
 	ErrInvalidStatus = errors.New("invalid status")
 	// ErrCommentRequired : le commentaire accompagnant la modification est vide.
 	ErrCommentRequired = errors.New("comment is required")
+	// ErrEmailRequired : l'email de l'opérateur est manquant.
+	ErrEmailRequired = errors.New("email is required")
+	// ErrEmailTaken : un opérateur utilise déjà cet email.
+	ErrEmailTaken = errors.New("email already taken")
+	// ErrPasswordTooShort : le nouveau mot de passe est trop court.
+	ErrPasswordTooShort = errors.New("password is too short")
+	// ErrSelfDeactivation : un opérateur ne peut pas se désactiver lui-même.
+	ErrSelfDeactivation = errors.New("cannot deactivate yourself")
 )
 
 // MaxTitleLength est la longueur maximale autorisée pour un titre.
 const MaxTitleLength = 120
 
-// PasswordHasher vérifie un mot de passe en clair contre son encodage.
+// MinPasswordLength est la longueur minimale d'un mot de passe opérateur.
+const MinPasswordLength = 8
+
+// PasswordHasher hache et vérifie les mots de passe des opérateurs.
 type PasswordHasher interface {
+	Hash(plain string) (string, error)
 	Verify(encoded, plain string) bool
 }
 

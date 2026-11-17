@@ -1,0 +1,45 @@
+{{- define "list_operators" -}}
+<!DOCTYPE html>
+<html lang="fr">
+{{ template "head" . }}
+<body class="min-h-screen bg-slate-50 text-slate-800">
+  {{ template "opnav" . }}
+  <main class="mx-auto max-w-3xl px-4 py-8">
+    <div class="flex items-center justify-between">
+      <h1 class="text-2xl font-bold text-slate-900">Opérateurs</h1>
+      <a href="/operators/new" class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500">Nouvel opérateur</a>
+    </div>
+
+    <ul class="mt-6 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-sm">
+      {{ range .Operators }}
+      <li class="flex items-center justify-between gap-4 px-4 py-3">
+        <div>
+          <p class="font-medium text-slate-900">
+            {{ if .FullName }}{{ .FullName }}{{ else }}(sans nom){{ end }}
+            {{ if eq $.Operator.ID .ID }}<span class="text-xs text-slate-400">(vous)</span>{{ end }}
+          </p>
+          <p class="text-sm text-slate-500">{{ .Email }}</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-3">
+          {{ if .Active }}
+          <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700">actif</span>
+          {{ else }}
+          <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">inactif</span>
+          {{ end }}
+
+          {{ if ne $.Operator.ID .ID }}
+          <form method="post" action="/operators/{{ .ID }}/{{ if .Active }}deactivate{{ else }}activate{{ end }}">
+            <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+            <button type="submit" class="text-sm font-medium text-slate-600 hover:text-slate-900">
+              {{ if .Active }}Désactiver{{ else }}Réactiver{{ end }}
+            </button>
+          </form>
+          {{ end }}
+        </div>
+      </li>
+      {{ end }}
+    </ul>
+  </main>
+</body>
+</html>
+{{- end -}}

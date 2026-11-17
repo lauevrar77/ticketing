@@ -28,6 +28,8 @@
     <div class="flex items-center gap-2">
       {{ if .Operator }}<span class="text-sm text-slate-500">{{ .Operator.FullName }}</span>{{ end }}
       <a href="/tickets/new" class="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">Nouveau ticket</a>
+      <a href="/operators" class="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">Opérateurs</a>
+      <a href="/account/password" class="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">Mot de passe</a>
       <form method="post" action="/logout">
         <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
         <button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100">Déconnexion</button>

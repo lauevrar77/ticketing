@@ -24,12 +24,18 @@ Implémenté dans cette première itération :
 - **Espace technicien** : un opérateur connecté peut **lister** tous les tickets
   (`GET /tickets`) et **modifier** leur **statut** en l'accompagnant d'un
   **commentaire** obligatoire (`GET`/`POST /tickets/{token}/edit`).
+- **Gestion des opérateurs** (tous les opérateurs connectés) :
+  - **lister** les opérateurs (`GET /operators`) ;
+  - **créer** un opérateur (`GET`/`POST /operators`) — un **mot de passe est
+    généré** et affiché une seule fois ;
+  - **désactiver / réactiver** un opérateur
+    (`POST /operators/{id}/deactivate|activate`) — la désactivation de soi-même
+    est refusée ;
+  - **changer son mot de passe** (`GET`/`POST /account/password`).
 - **Persistance** en base (SQLite par défaut, PostgreSQL en option).
 
 Prévu ensuite :
 
-- **Création d'opérateurs** (l'opérateur initial est pour l'instant créé par
-  *seed* au démarrage, voir plus bas).
 - Liste des tickets **filtrée par statut**.
 - Ajout (contrôlé) de vulnérabilités : SQLi, XSS, IDOR, CSRF, jeton faible, etc.
 
@@ -113,10 +119,11 @@ auth:
 
 ### Opérateur initial (seed)
 
-La création d'opérateurs n'est pas encore exposée. Pour pouvoir se connecter,
-l'application crée **un opérateur initial** au démarrage **si aucun opérateur
-n'existe** encore, à partir de `auth.seed`. Les identifiants par défaut sont
-`operateur@ifapme.be` / `password` : à changer en dehors du cadre pédagogique.
+Pour permettre la première connexion, l'application crée **un opérateur initial**
+au démarrage **si aucun opérateur n'existe** encore, à partir de `auth.seed`. Les
+identifiants par défaut sont `operateur@ifapme.be` / `password` : à changer dès
+que possible. Les opérateurs suivants se créent depuis l'interface
+(`/operators/new`), avec un mot de passe généré affiché une seule fois.
 
 ### Basculer sur PostgreSQL
 

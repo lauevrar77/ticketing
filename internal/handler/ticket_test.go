@@ -50,6 +50,24 @@ type fakeService struct {
 	sessionOperator *model.Operator
 	sessionErr      error
 	gotSessionToken string
+
+	changePasswordErr  error
+	gotPasswordID      int64
+	gotCurrentPassword string
+	gotNewPassword     string
+
+	operatorsResult []*model.Operator
+	operatorsErr    error
+
+	setActiveErr error
+	gotActorID   int64
+	gotTargetID  int64
+	gotActive    bool
+
+	createOperatorResult   *model.Operator
+	createOperatorPassword string
+	createOperatorErr      error
+	gotNewOperator         model.NewOperator
 }
 
 func (f *fakeService) Create(_ context.Context, in model.NewTicket) (*model.Ticket, error) {
@@ -94,6 +112,29 @@ func (f *fakeService) Logout(_ context.Context, token string) error {
 func (f *fakeService) OperatorForSession(_ context.Context, token string) (*model.Operator, error) {
 	f.gotSessionToken = token
 	return f.sessionOperator, f.sessionErr
+}
+
+func (f *fakeService) ChangePassword(_ context.Context, operatorID int64, current, newPassword string) error {
+	f.gotPasswordID = operatorID
+	f.gotCurrentPassword = current
+	f.gotNewPassword = newPassword
+	return f.changePasswordErr
+}
+
+func (f *fakeService) ListOperators(_ context.Context) ([]*model.Operator, error) {
+	return f.operatorsResult, f.operatorsErr
+}
+
+func (f *fakeService) SetOperatorActive(_ context.Context, actorID, targetID int64, active bool) error {
+	f.gotActorID = actorID
+	f.gotTargetID = targetID
+	f.gotActive = active
+	return f.setActiveErr
+}
+
+func (f *fakeService) CreateOperator(_ context.Context, in model.NewOperator) (*model.Operator, string, error) {
+	f.gotNewOperator = in
+	return f.createOperatorResult, f.createOperatorPassword, f.createOperatorErr
 }
 
 type fakeRenderer struct {

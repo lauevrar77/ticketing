@@ -24,7 +24,7 @@ auth:
   session_ttl: "24h"
 
   # Opérateur créé automatiquement au démarrage si la table operators est vide.
-  # Permet de se connecter tant que la création d'opérateurs n'est pas exposée.
+  # Permet la première connexion ; les opérateurs suivants se créent via /operators/new.
   seed:
     email: "operateur@ifapme.be"
     password: "password"

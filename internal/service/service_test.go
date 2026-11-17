@@ -43,6 +43,20 @@ type fakeStore struct {
 	countResult int
 	countErr    error
 
+	operatorsResult []*model.Operator
+	operatorsErr    error
+
+	createdOperator   *model.Operator
+	createOperatorErr error
+
+	updatePasswordErr error
+	gotPasswordID     int64
+	gotPasswordHash   string
+
+	setActiveErr  error
+	gotActiveID   int64
+	gotActiveFlag bool
+
 	// sessions
 	gotSession       *model.Session
 	createSessionErr error
@@ -79,8 +93,9 @@ func (f *fakeStore) ListComments(_ context.Context, ticketID int64) ([]*model.Co
 	return f.commentsResult, f.commentsErr
 }
 
-func (f *fakeStore) CreateOperator(_ context.Context, _ *model.Operator) error {
-	return nil
+func (f *fakeStore) CreateOperator(_ context.Context, o *model.Operator) error {
+	f.createdOperator = o
+	return f.createOperatorErr
 }
 
 func (f *fakeStore) GetOperatorByEmail(_ context.Context, email string) (*model.Operator, error) {
@@ -95,6 +110,22 @@ func (f *fakeStore) GetOperatorByID(_ context.Context, id int64) (*model.Operato
 
 func (f *fakeStore) CountOperators(_ context.Context) (int, error) {
 	return f.countResult, f.countErr
+}
+
+func (f *fakeStore) ListOperators(_ context.Context) ([]*model.Operator, error) {
+	return f.operatorsResult, f.operatorsErr
+}
+
+func (f *fakeStore) UpdateOperatorPassword(_ context.Context, id int64, passwordHash string) error {
+	f.gotPasswordID = id
+	f.gotPasswordHash = passwordHash
+	return f.updatePasswordErr
+}
+
+func (f *fakeStore) SetOperatorActive(_ context.Context, id int64, active bool) error {
+	f.gotActiveID = id
+	f.gotActiveFlag = active
+	return f.setActiveErr
 }
 
 func (f *fakeStore) CreateSession(_ context.Context, s *model.Session) error {
@@ -124,9 +155,20 @@ func (g *fakeGenerator) Token() (string, error) {
 }
 
 type fakeHasher struct {
+	hashResult string
+	hashErr    error
+	gotHashed  string
+	hashCalls  int
+
 	verifyResult bool
 	gotEncoded   string
 	gotPlain     string
+}
+
+func (h *fakeHasher) Hash(plain string) (string, error) {
+	h.hashCalls++
+	h.gotHashed = plain
+	return h.hashResult, h.hashErr
 }
 
 func (h *fakeHasher) Verify(encoded, plain string) bool {
@@ -468,7 +510,7 @@ func TestUpdateTicketStoreError(t *testing.T) {
 }
 
 func TestLoginSuccess(t *testing.T) {
-	operator := &model.Operator{ID: 7, Email: "op@example.org", PasswordHash: "hash"}
+	operator := &model.Operator{ID: 7, Email: "op@example.org", PasswordHash: "hash", Active: true}
 	st := &fakeStore{operatorByEmail: operator}
 	gen := &fakeGenerator{token: "session-token"}
 	hasher := &fakeHasher{verifyResult: true}
@@ -527,7 +569,7 @@ func TestLoginStoreError(t *testing.T) {
 }
 
 func TestLoginWrongPassword(t *testing.T) {
-	operator := &model.Operator{ID: 7, PasswordHash: "hash"}
+	operator := &model.Operator{ID: 7, PasswordHash: "hash", Active: true}
 	st := &fakeStore{operatorByEmail: operator}
 	gen := &fakeGenerator{token: "unused"}
 	svc := newServiceWith(t, st, gen, &fakeHasher{verifyResult: false})
@@ -546,7 +588,7 @@ func TestLoginWrongPassword(t *testing.T) {
 
 func TestLoginTokenError(t *testing.T) {
 	wantErr := errors.New("no entropy")
-	st := &fakeStore{operatorByEmail: &model.Operator{ID: 7, PasswordHash: "hash"}}
+	st := &fakeStore{operatorByEmail: &model.Operator{ID: 7, PasswordHash: "hash", Active: true}}
 	gen := &fakeGenerator{err: wantErr}
 	svc := newServiceWith(t, st, gen, &fakeHasher{verifyResult: true})
 
@@ -558,7 +600,7 @@ func TestLoginTokenError(t *testing.T) {
 
 func TestLoginCreateSessionError(t *testing.T) {
 	wantErr := errors.New("db down")
-	st := &fakeStore{operatorByEmail: &model.Operator{ID: 7, PasswordHash: "hash"}, createSessionErr: wantErr}
+	st := &fakeStore{operatorByEmail: &model.Operator{ID: 7, PasswordHash: "hash", Active: true}, createSessionErr: wantErr}
 	svc := newServiceWith(t, st, &fakeGenerator{token: "tok"}, &fakeHasher{verifyResult: true})
 
 	_, _, err := svc.Login(context.Background(), "op@example.org", "secret")
@@ -604,7 +646,7 @@ func TestLogoutStoreError(t *testing.T) {
 }
 
 func TestOperatorForSessionSuccess(t *testing.T) {
-	operator := &model.Operator{ID: 7, Email: "op@example.org"}
+	operator := &model.Operator{ID: 7, Email: "op@example.org", Active: true}
 	st := &fakeStore{
 		getSessionResult: &model.Session{Token: "tok", OperatorID: 7, ExpiresAt: fixedNow().Add(time.Hour)},
 		operatorByID:     operator,
@@ -705,6 +747,317 @@ func TestOperatorForSessionOperatorStoreError(t *testing.T) {
 	svc := newService(t, st, &fakeGenerator{})
 
 	_, err := svc.OperatorForSession(context.Background(), "tok")
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestLoginInactiveOperator(t *testing.T) {
+	st := &fakeStore{operatorByEmail: &model.Operator{ID: 7, PasswordHash: "hash", Active: false}}
+	gen := &fakeGenerator{token: "unused"}
+	svc := newServiceWith(t, st, gen, &fakeHasher{verifyResult: true})
+
+	_, _, err := svc.Login(context.Background(), "op@example.org", "secret")
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Errorf("error = %v, want ErrInvalidCredentials", err)
+	}
+	if gen.calls != 0 {
+		t.Error("no session should be created for an inactive operator")
+	}
+}
+
+func TestOperatorForSessionInactiveOperator(t *testing.T) {
+	st := &fakeStore{
+		getSessionResult: &model.Session{Token: "tok", OperatorID: 7, ExpiresAt: fixedNow().Add(time.Hour)},
+		operatorByID:     &model.Operator{ID: 7, Active: false},
+	}
+	svc := newService(t, st, &fakeGenerator{})
+
+	_, err := svc.OperatorForSession(context.Background(), "tok")
+	if !errors.Is(err, ErrInvalidSession) {
+		t.Errorf("error = %v, want ErrInvalidSession", err)
+	}
+}
+
+func TestChangePasswordSuccess(t *testing.T) {
+	st := &fakeStore{operatorByID: &model.Operator{ID: 7, PasswordHash: "oldhash"}}
+	hasher := &fakeHasher{verifyResult: true, hashResult: "newhash"}
+	svc := newServiceWith(t, st, &fakeGenerator{}, hasher)
+
+	// Exactement MinPasswordLength caractères : la borne basse est acceptée.
+	if err := svc.ChangePassword(context.Background(), 7, "current", "12345678"); err != nil {
+		t.Fatalf("ChangePassword returned error: %v", err)
+	}
+	if hasher.gotEncoded != "oldhash" || hasher.gotPlain != "current" {
+		t.Errorf("verify received %q / %q, want oldhash / current", hasher.gotEncoded, hasher.gotPlain)
+	}
+	if hasher.gotHashed != "12345678" {
+		t.Errorf("hash received %q, want 12345678", hasher.gotHashed)
+	}
+	if st.gotPasswordID != 7 || st.gotPasswordHash != "newhash" {
+		t.Errorf("store received id %d hash %q, want 7 / newhash", st.gotPasswordID, st.gotPasswordHash)
+	}
+}
+
+func TestChangePasswordGetError(t *testing.T) {
+	wantErr := errors.New("db down")
+	st := &fakeStore{operatorByIDErr: wantErr}
+	svc := newService(t, st, &fakeGenerator{})
+
+	err := svc.ChangePassword(context.Background(), 7, "current", "newpassword")
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestChangePasswordWrongCurrent(t *testing.T) {
+	st := &fakeStore{operatorByID: &model.Operator{ID: 7, PasswordHash: "oldhash"}}
+	svc := newServiceWith(t, st, &fakeGenerator{}, &fakeHasher{verifyResult: false})
+
+	err := svc.ChangePassword(context.Background(), 7, "wrong", "newpassword")
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Errorf("error = %v, want ErrInvalidCredentials", err)
+	}
+	if st.gotPasswordID != 0 {
+		t.Error("password should not be updated when the current one is wrong")
+	}
+}
+
+func TestChangePasswordTooShort(t *testing.T) {
+	st := &fakeStore{operatorByID: &model.Operator{ID: 7, PasswordHash: "oldhash"}}
+	hasher := &fakeHasher{verifyResult: true, hashResult: "unused"}
+	svc := newServiceWith(t, st, &fakeGenerator{}, hasher)
+
+	err := svc.ChangePassword(context.Background(), 7, "current", "short")
+	if !errors.Is(err, ErrPasswordTooShort) {
+		t.Errorf("error = %v, want ErrPasswordTooShort", err)
+	}
+	if hasher.hashCalls != 0 {
+		t.Error("the new password should not be hashed when it is too short")
+	}
+}
+
+func TestChangePasswordHashError(t *testing.T) {
+	wantErr := errors.New("no entropy")
+	st := &fakeStore{operatorByID: &model.Operator{ID: 7, PasswordHash: "oldhash"}}
+	hasher := &fakeHasher{verifyResult: true, hashErr: wantErr}
+	svc := newServiceWith(t, st, &fakeGenerator{}, hasher)
+
+	err := svc.ChangePassword(context.Background(), 7, "current", "newpassword")
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestChangePasswordStoreError(t *testing.T) {
+	wantErr := errors.New("db down")
+	st := &fakeStore{operatorByID: &model.Operator{ID: 7, PasswordHash: "oldhash"}, updatePasswordErr: wantErr}
+	hasher := &fakeHasher{verifyResult: true, hashResult: "newhash"}
+	svc := newServiceWith(t, st, &fakeGenerator{}, hasher)
+
+	err := svc.ChangePassword(context.Background(), 7, "current", "newpassword")
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestListOperatorsSuccess(t *testing.T) {
+	want := []*model.Operator{{ID: 1}, {ID: 2}}
+	st := &fakeStore{operatorsResult: want}
+	svc := newService(t, st, &fakeGenerator{})
+
+	got, err := svc.ListOperators(context.Background())
+	if err != nil {
+		t.Fatalf("ListOperators returned error: %v", err)
+	}
+	if len(got) != 2 || got[0] != want[0] {
+		t.Error("ListOperators should return the store result")
+	}
+}
+
+func TestListOperatorsStoreError(t *testing.T) {
+	wantErr := errors.New("db down")
+	st := &fakeStore{operatorsErr: wantErr}
+	svc := newService(t, st, &fakeGenerator{})
+
+	_, err := svc.ListOperators(context.Background())
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestSetOperatorActiveDeactivateOther(t *testing.T) {
+	st := &fakeStore{operatorByID: &model.Operator{ID: 5, Active: true}}
+	svc := newService(t, st, &fakeGenerator{})
+
+	if err := svc.SetOperatorActive(context.Background(), 1, 5, false); err != nil {
+		t.Fatalf("SetOperatorActive returned error: %v", err)
+	}
+	if st.gotActiveID != 5 || st.gotActiveFlag {
+		t.Errorf("store received id %d active %v, want 5 / false", st.gotActiveID, st.gotActiveFlag)
+	}
+}
+
+func TestSetOperatorActiveActivate(t *testing.T) {
+	st := &fakeStore{operatorByID: &model.Operator{ID: 5, Active: false}}
+	svc := newService(t, st, &fakeGenerator{})
+
+	if err := svc.SetOperatorActive(context.Background(), 1, 5, true); err != nil {
+		t.Fatalf("SetOperatorActive returned error: %v", err)
+	}
+	if st.gotActiveID != 5 || !st.gotActiveFlag {
+		t.Errorf("store received id %d active %v, want 5 / true", st.gotActiveID, st.gotActiveFlag)
+	}
+}
+
+func TestSetOperatorActiveSelfDeactivation(t *testing.T) {
+	st := &fakeStore{}
+	svc := newService(t, st, &fakeGenerator{})
+
+	err := svc.SetOperatorActive(context.Background(), 5, 5, false)
+	if !errors.Is(err, ErrSelfDeactivation) {
+		t.Errorf("error = %v, want ErrSelfDeactivation", err)
+	}
+	if st.gotActiveID != 0 {
+		t.Error("store should not be called when self-deactivating")
+	}
+}
+
+func TestSetOperatorActiveNotFound(t *testing.T) {
+	st := &fakeStore{operatorByIDErr: store.ErrNotFound}
+	svc := newService(t, st, &fakeGenerator{})
+
+	err := svc.SetOperatorActive(context.Background(), 1, 5, true)
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("error = %v, want ErrNotFound", err)
+	}
+}
+
+func TestSetOperatorActiveGetError(t *testing.T) {
+	wantErr := errors.New("db down")
+	st := &fakeStore{operatorByIDErr: wantErr}
+	svc := newService(t, st, &fakeGenerator{})
+
+	err := svc.SetOperatorActive(context.Background(), 1, 5, true)
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestSetOperatorActiveStoreError(t *testing.T) {
+	wantErr := errors.New("db down")
+	st := &fakeStore{operatorByID: &model.Operator{ID: 5}, setActiveErr: wantErr}
+	svc := newService(t, st, &fakeGenerator{})
+
+	err := svc.SetOperatorActive(context.Background(), 1, 5, true)
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestCreateOperatorSuccess(t *testing.T) {
+	st := &fakeStore{operatorByEmailErr: store.ErrNotFound}
+	gen := &fakeGenerator{token: "generated-password"}
+	hasher := &fakeHasher{hashResult: "hashed"}
+	svc := newServiceWith(t, st, gen, hasher)
+
+	operator, password, err := svc.CreateOperator(context.Background(), model.NewOperator{
+		Email:     "  ada@example.org  ",
+		FirstName: "  Ada  ",
+		LastName:  "  Lovelace  ",
+	})
+	if err != nil {
+		t.Fatalf("CreateOperator returned error: %v", err)
+	}
+	if password != "generated-password" {
+		t.Errorf("password = %q, want generated-password", password)
+	}
+	if operator.Active != true {
+		t.Error("created operator should be active")
+	}
+	if operator.Email != "ada@example.org" || operator.FirstName != "Ada" || operator.LastName != "Lovelace" {
+		t.Errorf("operator = %+v, want trimmed fields", operator)
+	}
+	if operator.PasswordHash != "hashed" {
+		t.Errorf("PasswordHash = %q, want hashed", operator.PasswordHash)
+	}
+	if !operator.CreatedAt.Equal(fixedNow()) {
+		t.Errorf("CreatedAt = %v, want %v", operator.CreatedAt, fixedNow())
+	}
+	if st.createdOperator != operator {
+		t.Error("store should receive the created operator")
+	}
+	if hasher.gotHashed != "generated-password" {
+		t.Errorf("hasher received %q, want generated-password", hasher.gotHashed)
+	}
+}
+
+func TestCreateOperatorEmailRequired(t *testing.T) {
+	st := &fakeStore{}
+	gen := &fakeGenerator{token: "unused"}
+	svc := newServiceWith(t, st, gen, &fakeHasher{})
+
+	_, _, err := svc.CreateOperator(context.Background(), model.NewOperator{Email: "   "})
+	if !errors.Is(err, ErrEmailRequired) {
+		t.Errorf("error = %v, want ErrEmailRequired", err)
+	}
+	if gen.calls != 0 {
+		t.Error("no password should be generated without an email")
+	}
+}
+
+func TestCreateOperatorEmailTaken(t *testing.T) {
+	st := &fakeStore{operatorByEmail: &model.Operator{ID: 1, Email: "ada@example.org"}}
+	svc := newService(t, st, &fakeGenerator{})
+
+	_, _, err := svc.CreateOperator(context.Background(), model.NewOperator{Email: "ada@example.org"})
+	if !errors.Is(err, ErrEmailTaken) {
+		t.Errorf("error = %v, want ErrEmailTaken", err)
+	}
+}
+
+func TestCreateOperatorLookupError(t *testing.T) {
+	wantErr := errors.New("db down")
+	st := &fakeStore{operatorByEmailErr: wantErr}
+	svc := newService(t, st, &fakeGenerator{})
+
+	_, _, err := svc.CreateOperator(context.Background(), model.NewOperator{Email: "ada@example.org"})
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestCreateOperatorTokenError(t *testing.T) {
+	wantErr := errors.New("no entropy")
+	st := &fakeStore{operatorByEmailErr: store.ErrNotFound}
+	gen := &fakeGenerator{err: wantErr}
+	svc := newServiceWith(t, st, gen, &fakeHasher{})
+
+	_, _, err := svc.CreateOperator(context.Background(), model.NewOperator{Email: "ada@example.org"})
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestCreateOperatorHashError(t *testing.T) {
+	wantErr := errors.New("no entropy")
+	st := &fakeStore{operatorByEmailErr: store.ErrNotFound}
+	hasher := &fakeHasher{hashErr: wantErr}
+	svc := newServiceWith(t, st, &fakeGenerator{token: "pw"}, hasher)
+
+	_, _, err := svc.CreateOperator(context.Background(), model.NewOperator{Email: "ada@example.org"})
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestCreateOperatorStoreError(t *testing.T) {
+	wantErr := errors.New("db down")
+	st := &fakeStore{operatorByEmailErr: store.ErrNotFound, createOperatorErr: wantErr}
+	hasher := &fakeHasher{hashResult: "hashed"}
+	svc := newServiceWith(t, st, &fakeGenerator{token: "pw"}, hasher)
+
+	_, _, err := svc.CreateOperator(context.Background(), model.NewOperator{Email: "ada@example.org"})
 	if !errors.Is(err, wantErr) {
 		t.Errorf("error = %v, want wrapped %v", err, wantErr)
 	}

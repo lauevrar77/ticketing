@@ -21,6 +21,10 @@ func (s *Service) Login(ctx context.Context, email, password string) (string, *m
 		return "", nil, fmt.Errorf("get operator: %w", err)
 	}
 
+	if !operator.Active {
+		return "", nil, ErrInvalidCredentials
+	}
+
 	if !s.hasher.Verify(operator.PasswordHash, password) {
 		return "", nil, ErrInvalidCredentials
 	}
@@ -83,6 +87,10 @@ func (s *Service) OperatorForSession(ctx context.Context, token string) (*model.
 			return nil, ErrInvalidSession
 		}
 		return nil, fmt.Errorf("get operator: %w", err)
+	}
+
+	if !operator.Active {
+		return nil, ErrInvalidSession
 	}
 
 	return operator, nil
