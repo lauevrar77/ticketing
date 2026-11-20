@@ -92,6 +92,7 @@ func Load(path string) (*Config, error) {
 	return &cfg, nil
 }
 
+// applyDefaults remplit les valeurs par défaut de la configuration.
 func (c *Config) applyDefaults() {
 	if c.Server.Addr == "" {
 		c.Server.Addr = ":8080"
@@ -115,6 +116,7 @@ func (c *Config) applyDefaults() {
 	}
 }
 
+// validate vérifie la cohérence de la configuration chargée.
 func (c *Config) validate() error {
 	switch c.Database.Driver {
 	case "sqlite":

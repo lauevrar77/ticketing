@@ -91,6 +91,7 @@ func (c *Controller) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "internal server error", http.StatusInternalServerError)
 }
 
+// renderError réaffiche le formulaire de mot de passe avec un message d'erreur.
 func (c *Controller) renderError(w http.ResponseWriter, r *http.Request, message string) {
 	c.Render(w, http.StatusBadRequest, passwordTemplate, &passwordData{
 		PageTitle: "Changer mon mot de passe",

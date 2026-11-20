@@ -158,6 +158,7 @@ func (c *Controller) DeactivateOperator(w http.ResponseWriter, r *http.Request) 
 	c.setOperatorActive(w, r, false)
 }
 
+// setOperatorActive valide la requête CSRF puis active ou désactive un opérateur.
 func (c *Controller) setOperatorActive(w http.ResponseWriter, r *http.Request, active bool) {
 	if err := c.ValidateCSRF(r); err != nil {
 		http.Error(w, "invalid csrf token", http.StatusForbidden)

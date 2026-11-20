@@ -13,6 +13,7 @@ import (
 
 const defaultConfigPath = "config.yaml"
 
+// main délègue à run et renvoie son code de sortie.
 func main() {
 	os.Exit(run(os.Getenv, os.Stderr))
 }

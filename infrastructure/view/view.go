@@ -34,6 +34,7 @@ func (r *Renderer) Render(w io.Writer, name string, data any) error {
 	return nil
 }
 
+// formatTime formate une date pour l'affichage dans les vues.
 func formatTime(t time.Time) string {
 	return t.Format("02/01/2006 15:04")
 }
