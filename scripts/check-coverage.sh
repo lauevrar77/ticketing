@@ -20,7 +20,7 @@ fi
 # Chaque ligne du profil (hors première ligne "mode: ...") a la forme :
 #   fichier.go:debut.fin,debut.fin nombre_statements compteur
 read -r covered total percentage <<<"$(awk '
-	NR > 1 {
+	NR > 1 && $1 !~ /\/main\.go:/ {
 		total += $2
 		if ($3 + 0 > 0) {
 			covered += $2

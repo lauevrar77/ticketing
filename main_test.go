@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"osl.ifapme.be/utils"
 )
 
 func TestEnvOrReturnsValueWhenSet(t *testing.T) {
@@ -15,7 +17,7 @@ func TestEnvOrReturnsValueWhenSet(t *testing.T) {
 		return ""
 	}
 
-	if got := envOr(getenv, "TICKETING_CONFIG", "fallback"); got != "/custom/config.yaml" {
+	if got := utils.EnvOr(getenv, "TICKETING_CONFIG", "fallback"); got != "/custom/config.yaml" {
 		t.Errorf("envOr = %q, want /custom/config.yaml", got)
 	}
 }
@@ -23,7 +25,7 @@ func TestEnvOrReturnsValueWhenSet(t *testing.T) {
 func TestEnvOrFallsBack(t *testing.T) {
 	getenv := func(string) string { return "" }
 
-	if got := envOr(getenv, "TICKETING_CONFIG", "config.yaml"); got != "config.yaml" {
+	if got := utils.EnvOr(getenv, "TICKETING_CONFIG", "config.yaml"); got != "config.yaml" {
 		t.Errorf("envOr = %q, want config.yaml", got)
 	}
 }

@@ -25,14 +25,17 @@ de cible pour des exercices de sécurité.
 
 - **Go** (module `osl.ifapme.be`), `net/http` + `ServeMux` (patterns Go ≥ 1.22).
 - **Pas d'ORM** : SQL écrit à la main via `database/sql`.
-- **Deux backends** : SQLite (défaut) et PostgreSQL, gérés par un **dialecte**
-  (`internal/store/dialect.go`) qui abstrait marqueurs (`?` vs `$n`) et DDL.
-- **Architecture** : `handler` (contrôleur) → `service` (métier) →
-  `store` (données). `view` rend les templates.
+- **Deux backends** : SQLite (défaut) et PostgreSQL. Chaque backend fournit son
+  propre jeu de requêtes concrètes via l'interface `database.Queries`
+  (`infrastructure/database/queries.go`) : aucun dialecte, aucune réécriture de
+  placeholders.
+- **Architecture** : `controllers` → `services` → `models`, avec
+  `infrastructure` pour les détails techniques et le composition root.
+  Les dépendances pointent vers l'intérieur. Voir [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Vues** : `html/template` (SSR), templates dans `web/templates`.
 - **Ressources** : tout est **vendoré** dans `web/static` — **jamais de CDN**.
   Tailwind (standalone CLI) et HTMX sont des fichiers locaux.
-- **Pas de nouvelle dépendance** sans nécessité réelle.
+- **Pas de nouvelle dépendance** sans nécessité réelle (pas de sqlx, pas d'ORM).
 - **Langue** : code et commentaires en anglais ou français (cohérent avec
   l'existant) ; documentation utilisateur en **français**.
 
@@ -43,8 +46,9 @@ make run        # lance l'application
 make build      # compile dans bin/ticketing
 make test       # tests + couverture (échoue si < 100%)
 make mutation   # mutation testing (échoue si < 100% efficacy / coverage)
-make ci         # test + mutation
-make tools      # installe gremlins
+make check-arch # vérifie le sens des dépendances (go-arch-lint)
+make ci         # test + mutation + check-arch
+make tools      # installe gremlins et go-arch-lint
 make tailwind   # régénère web/static/vendor/tailwind.css
 ```
 
@@ -67,14 +71,20 @@ Voir **[TESTING.md](TESTING.md)** pour le détail. En résumé :
 
 ## Où ajouter quoi
 
-- **Nouvelle route** : `internal/handler/ticket.go` + enregistrement dans
-  `Routes` (`internal/handler/handler.go`).
+- **Nouvelle route** : `controllers/<domaine>/` + enregistrement dans
+  `infrastructure/app/router.go`.
 - **Nouvelle vue** : `web/templates/...`, puis `make tailwind`.
-- **Nouvelle requête SQL** : `internal/store/sqlstore.go` avec marqueurs `?`,
-  convertis via `dialect.Rebind`. Ne pas dupliquer SQLite/Postgres.
-- **Nouveau schéma** : `internal/store/dialect.go` → `Schema()`.
-- **Nouveau champ de config** : `internal/config/config.go` (+ valeurs par défaut
-  et validation).
+- **Nouvelle requête SQL** : méthode dans `infrastructure/database/queries.go`
+  (interface), puis implémentation concrète dans `sqlite/queries.go` **et**
+  `postgres/queries.go` (placeholders `?` vs `$1`). La méthode d'exécution va
+  dans le fichier domaine de `infrastructure/database` (`ticket.go`,
+  `operator.go`, `session.go`).
+- **Nouveau schéma** : `Schema()` et `ColumnAdditions()` dans chaque backend
+  (`sqlite/queries.go`, `postgres/queries.go`).
+- **Nouveau champ de config** : `infrastructure/config/config.go` (+ valeurs par
+  défaut et validation).
+- **Nouveau port** : interface dans `services/ports.go`, implémentation dans
+  `infrastructure/database`.
 
 ## Sécurité (état actuel, à préserver tant qu'aucune consigne ne dit le contraire)
 

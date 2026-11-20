@@ -2,10 +2,11 @@ GO        ?= go
 GOBIN     := $(shell $(GO) env GOBIN)
 GOBIN     := $(if $(GOBIN),$(GOBIN),$(shell $(GO) env GOPATH)/bin)
 GREMLINS  ?= $(shell command -v gremlins 2>/dev/null || echo $(GOBIN)/gremlins)
+ARCHLINT  ?= $(shell command -v go-arch-lint 2>/dev/null || echo $(GOBIN)/go-arch-lint)
 TAILWIND  ?= tailwindcss
 GREMLINS_VERSION ?= latest
 
-.PHONY: run build fmt vet test coverage mutation ci tools tailwind tidy
+.PHONY: run build fmt vet test coverage mutation check-arch ci tools tailwind tidy
 
 ## run: démarre l'application (base SQLite par défaut)
 run:
@@ -30,7 +31,7 @@ tidy:
 ## test: lance les tests avec couverture et échoue si < 100%
 ## (le package `main` est exclu : c'est un unique appel os.Exit, voir TESTING.md)
 test:
-	$(GO) test ./internal/... -covermode=atomic -coverprofile=coverage.out
+	$(GO) test ./... -covermode=atomic -coverprofile=coverage.out
 	./scripts/check-coverage.sh coverage.out
 
 ## coverage: alias de test
@@ -40,12 +41,17 @@ coverage: test
 mutation:
 	$(GREMLINS) unleash --config=.gremlins.yaml --threshold-efficacy 100 --threshold-mcover 100
 
-## ci: tests + mutation testing (pipeline complet)
-ci: test mutation
+## check-arch: vérifie le sens des dépendances (go-arch-lint)
+check-arch:
+	$(ARCHLINT) check
 
-## tools: installe les outils de développement (gremlins)
+## ci: tests + mutation testing + architecture (pipeline complet)
+ci: test mutation check-arch
+
+## tools: installe les outils de développement (gremlins, go-arch-lint)
 tools:
 	$(GO) install github.com/go-gremlins/gremlins/cmd/gremlins@$(GREMLINS_VERSION)
+	$(GO) install github.com/fe3dback/go-arch-lint@latest
 
 ## tailwind: régénère le CSS Tailwind vendoré
 tailwind:

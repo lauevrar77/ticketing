@@ -42,21 +42,23 @@ Prévu ensuite :
 ## Architecture (3 tiers / MVC)
 
 ```
-Controller   internal/handler     → parse la requête, appelle le service, rend la vue
-Service      internal/service     → règles métier (validation, jeton public)
-Data         internal/store       → SQL brut via database/sql, sans ORM
-             ├── dialecte SQLite (défaut)
-             └── dialecte PostgreSQL
-View         internal/view        → templates HTML (html/template), rendu serveur
-Web          web/                 → templates + ressources statiques vendorées
+Controller   controllers/             → parse la requête, appelle le service, rend la vue
+Service      services/                → règles métier (validation, jeton public)
+Data         infrastructure/database/ → SQL brut via database/sql, sans ORM
+             ├── sqlite/              → requêtes concrètes SQLite (?)
+             └── postgres/            → requêtes concrètes PostgreSQL ($n)
+View         infrastructure/view/     → templates HTML (html/template), rendu serveur
+Web          web/                     → templates + ressources statiques vendorées
 ```
 
 - **Routeur** : `net/http` + `ServeMux` (patterns méthode + variables, Go ≥ 1.22).
-- **Base de données** : `database/sql`, SQL à la main. Le même code est utilisé
-  pour SQLite et PostgreSQL via un **dialecte** qui gère les marqueurs de
-  paramètres (`?` vs `$n`) et les différences de DDL.
+- **Base de données** : `database/sql`, SQL à la main. Chaque backend fournit son
+  propre jeu de requêtes concrètes via l'interface `database.Queries` : aucun
+  dialecte, aucune réécriture de placeholders.
 - **Front** : HTML rendu côté serveur, style **Tailwind CSS**, interactions
   **HTMX** (vendorées localement) et un peu de JavaScript vanilla.
+- **Dépendances** : elles pointent vers l'intérieur (`controllers` → `services`
+  → `models`). Voir [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Prérequis
 
@@ -64,6 +66,8 @@ Web          web/                 → templates + ressources statiques vendorée
 - **Tailwind CSS standalone CLI** v3.4.17 — uniquement pour régénérer le CSS
   vendoré (aucun Node.js requis).
 - **Gremlins** — pour le mutation testing (voir ci-dessous).
+- **go-arch-lint** — pour vérifier le sens des dépendances (voir ci-dessous).
+- **PostgreSQL** — pour les tests d'intégration (base `ticketing_test`).
 
 ## Démarrage rapide
 
@@ -196,8 +200,9 @@ Alternative (non retenue par défaut) : binaire précompilé (`.deb`/`.rpm`),
 | `make build` | compile le binaire dans `bin/ticketing` |
 | `make test` | tests + couverture (100 % exigé) |
 | `make mutation` | mutation testing (100 % exigé) |
-| `make ci` | `test` puis `mutation` |
-| `make tools` | installe les outils de dev (gremlins) |
+| `make check-arch` | vérifie le sens des dépendances (go-arch-lint) |
+| `make ci` | `test` + `mutation` + `check-arch` |
+| `make tools` | installe les outils de dev (gremlins, go-arch-lint) |
 | `make tailwind` | régénère le CSS Tailwind vendoré |
 | `make fmt` / `make vet` / `make tidy` | formatage / analyse / go.mod |
 
@@ -205,19 +210,29 @@ Alternative (non retenue par défaut) : binaire précompilé (`.deb`/`.rpm`),
 
 ```
 .
-├── main.go                     # point d'entrée (délègue à internal/app)
+├── main.go                     # point d'entrée (délègue à infrastructure/app)
 ├── config.yaml
 ├── Makefile
 ├── .gremlins.yaml              # config mutation testing
-├── internal/
-│   ├── app/                    # assemblage & démarrage du serveur
+├── .go-arch-lint.yml           # config vérification des dépendances
+├── models/                     # entités (Ticket, Status, Comment, Operator, Session)
+├── utils/                      # helpers génériques (EnvOr)
+├── services/                   # ports + erreurs métier
+│   ├── ticket/                 # logique métier des tickets
+│   ├── auth/                   # authentification et sessions
+│   └── operator/               # gestion des opérateurs
+├── controllers/                # base HTTP + interfaces (Renderer, CSRF)
+│   ├── ticket/                 # contrôleur des tickets
+│   ├── auth/                   # contrôleur de connexion
+│   ├── operator/               # contrôleur des opérateurs
+│   └── account/                # contrôleur du compte
+├── infrastructure/
+│   ├── app/                    # composition root (assemblage & démarrage)
 │   ├── config/                 # chargement de la config YAML
-│   ├── model/                  # entités (Ticket, Status, Comment, Operator, Session)
-│   ├── password/              # hachage/vérification PBKDF2 des mots de passe
-│   ├── random/                 # jetons aléatoires (crypto/rand)
-│   ├── store/                  # persistance SQL + dialectes
-│   ├── service/                # logique métier (tickets + authentification)
-│   ├── handler/                # contrôleurs HTTP + CSRF
+│   ├── database/               # persistance SQL partagée
+│   │   ├── sqlite/             # requêtes + schéma SQLite
+│   │   └── postgres/           # requêtes + schéma PostgreSQL
+│   ├── security/               # PBKDF2, jetons aléatoires, CSRF
 │   └── view/                   # rendu des templates
 ├── web/
 │   ├── templates/              # vues HTML (dont auth/ pour la connexion)

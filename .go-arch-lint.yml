@@ -1,0 +1,89 @@
+# Configuration go-arch-lint : vérifie que les dépendances pointent vers
+# l'intérieur (voir ARCHITECTURE.md).
+version: 3
+workdir: .
+
+allow:
+  # Vérifie les imports entre composants, pas les appels de méthodes : le
+  # composition root passe des implémentations à des interfaces, ce qui
+  # produirait de faux positifs.
+  deepScan: false
+
+# Le point d'entrée (package main) est le composition root : il est exclu de
+# l'analyse, car il dépend légitimement de infrastructure/app. Les fichiers de
+# test sont exclus : ils peuvent importer plusieurs backends pour les tests
+# d'intégration, ce qui n'est pas une dépendance de production.
+excludeFiles:
+  - "main\\.go$"
+  - "_test\\.go$"
+
+components:
+  models:                          { in: models }
+  utils:                           { in: utils }
+
+  services:                        { in: services }
+  services-ticket:                 { in: services/ticket }
+  services-auth:                   { in: services/auth }
+  services-operator:               { in: services/operator }
+
+  controllers:                     { in: controllers }
+  controllers-ticket:              { in: controllers/ticket }
+  controllers-auth:                { in: controllers/auth }
+  controllers-operator:            { in: controllers/operator }
+  controllers-account:             { in: controllers/account }
+
+  infrastructure-config:           { in: infrastructure/config }
+  infrastructure-database:         { in: infrastructure/database }
+  infrastructure-database-sqlite:  { in: infrastructure/database/sqlite }
+  infrastructure-database-postgres: { in: infrastructure/database/postgres }
+  infrastructure-security:         { in: infrastructure/security }
+  infrastructure-view:             { in: infrastructure/view }
+  infrastructure-app:              { in: infrastructure/app }
+
+vendors:
+  yaml:      { in: gopkg.in/yaml.v3 }
+  sqlite:    { in: modernc.org/sqlite }
+  pgx:       { in: github.com/jackc/pgx/v5/stdlib }
+
+commonComponents:
+  - models
+  - utils
+
+deps:
+  services:
+    mayDependOn: [models]
+  services-ticket:
+    mayDependOn: [models, utils, services]
+  services-auth:
+    mayDependOn: [models, utils, services]
+  services-operator:
+    mayDependOn: [models, utils, services]
+
+  controllers:
+    mayDependOn: [models, utils]
+  controllers-ticket:
+    mayDependOn: [models, utils, services, controllers]
+  controllers-auth:
+    mayDependOn: [models, utils, services, controllers]
+  controllers-operator:
+    mayDependOn: [models, utils, services, controllers]
+  controllers-account:
+    mayDependOn: [models, utils, services, controllers]
+
+  infrastructure-config:
+    mayDependOn: [utils]
+    canUse: [yaml]
+  infrastructure-database:
+    mayDependOn: [models, utils, services]
+  infrastructure-database-sqlite:
+    mayDependOn: [models, utils, services, infrastructure-database]
+    canUse: [sqlite]
+  infrastructure-database-postgres:
+    mayDependOn: [models, utils, services, infrastructure-database]
+    canUse: [pgx]
+  infrastructure-security:
+    mayDependOn: [models, utils]
+  infrastructure-view:
+    mayDependOn: [models, utils]
+  infrastructure-app:
+    anyProjectDeps: true

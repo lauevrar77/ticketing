@@ -19,7 +19,7 @@ Aucun de ces seuils n'est négociable. **Aucun mutant ne peut être ignoré.**
 ```bash
 make test
 # équivaut à :
-go test ./internal/... -covermode=atomic -coverprofile=coverage.out
+go test ./... -covermode=atomic -coverprofile=coverage.out
 ./scripts/check-coverage.sh coverage.out
 ```
 
@@ -29,13 +29,17 @@ Le script `scripts/check-coverage.sh` lit les compteurs **bruts** du profil
 
 ### Périmètre de mesure
 
-- Mesuré : `./internal/...` (tous les packages applicatifs).
+- Mesuré : `./...` (tous les packages applicatifs).
 - **Exclu : le package `main`.** `main.go` se réduit à un unique appel
   `os.Exit(run(...))` ; la fonction `main()` n'est jamais exécutée par
-  `go test`. Toute la logique testable vit dans `internal/app` (et dans `run`
-  / `envOr` de `main.go`, testés par `main_test.go`).
+  `go test`. Toute la logique testable vit dans `infrastructure/app` (et dans
+  `run` de `main.go`, testé par `main_test.go`). Le script filtre les lignes de
+  `main.go` dans le profil de couverture.
 - Chaque package possède ses propres tests, donc la couverture « par défaut »
   (sans `-coverpkg`) suffit.
+- Les tests d'intégration de `infrastructure/database` s'exécutent contre
+  **SQLite et PostgreSQL**. PostgreSQL 15+ doit être disponible localement, avec
+  une base `ticketing_test` (DSN surchargeable via `TEST_POSTGRES_DSN`).
 
 ### Conditions
 
@@ -108,7 +112,7 @@ gremlins unleash --config=.gremlins.yaml --threshold-efficacy 100 --threshold-mc
 ```bash
 make fmt
 make vet
-make ci        # test (couverture 100%) puis mutation (100%)
+make ci        # test (couverture 100%) + mutation (100%) + check-arch
 ```
 
 Si `make mutation` échoue sur un mutant **LIVED** : ajouter/renforcer un test,
