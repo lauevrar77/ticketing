@@ -1,6 +1,7 @@
 # Binaires / build
 /ticketing
 /bin/
+/dist/
 
 # Données locales (base SQLite)
 /data/*

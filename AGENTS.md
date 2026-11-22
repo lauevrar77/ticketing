@@ -44,6 +44,7 @@ de cible pour des exercices de sécurité.
 ```bash
 make run        # lance l'application
 make build      # compile dans bin/ticketing
+make release    # publie une release GitHub à partir du tag git courant
 make test       # tests + couverture (échoue si < 100%)
 make mutation   # mutation testing (échoue si < 100% efficacy / coverage)
 make check-arch # vérifie le sens des dépendances (go-arch-lint)

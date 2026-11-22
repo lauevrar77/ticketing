@@ -5,8 +5,9 @@ GREMLINS  ?= $(shell command -v gremlins 2>/dev/null || echo $(GOBIN)/gremlins)
 ARCHLINT  ?= $(shell command -v go-arch-lint 2>/dev/null || echo $(GOBIN)/go-arch-lint)
 TAILWIND  ?= tailwindcss
 GREMLINS_VERSION ?= latest
+TAG       ?= $(shell git describe --tags --exact-match 2>/dev/null)
 
-.PHONY: run build fmt vet test coverage mutation check-arch ci tools tailwind tidy
+.PHONY: run build release fmt vet test coverage mutation check-arch ci tools tailwind tidy
 
 ## run: démarre l'application (base SQLite par défaut)
 run:
@@ -15,6 +16,14 @@ run:
 ## build: compile le binaire dans bin/ticketing
 build:
 	$(GO) build -o bin/ticketing .
+
+## release: construit et publie une release GitHub à partir du tag git courant
+release:
+	@if [ -z "$(TAG)" ]; then \
+		echo "Aucun tag exact sur HEAD. Créez un tag, ex. : git tag -a v0.1.1 -m 'v0.1.1'"; \
+		exit 1; \
+	fi
+	./scripts/release.sh "$(TAG)"
 
 ## fmt: formate le code Go
 fmt:

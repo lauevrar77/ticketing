@@ -198,6 +198,7 @@ Alternative (non retenue par défaut) : binaire précompilé (`.deb`/`.rpm`),
 |---|---|
 | `make run` | démarre l'application |
 | `make build` | compile le binaire dans `bin/ticketing` |
+| `make release` | construit et publie une release GitHub à partir du tag git courant |
 | `make test` | tests + couverture (100 % exigé) |
 | `make mutation` | mutation testing (100 % exigé) |
 | `make check-arch` | vérifie le sens des dépendances (go-arch-lint) |
@@ -205,6 +206,50 @@ Alternative (non retenue par défaut) : binaire précompilé (`.deb`/`.rpm`),
 | `make tools` | installe les outils de dev (gremlins, go-arch-lint) |
 | `make tailwind` | régénère le CSS Tailwind vendoré |
 | `make fmt` / `make vet` / `make tidy` | formatage / analyse / go.mod |
+
+## Release
+
+La cible `make release` s'appuie sur le **tag git courant** (tag exact sur
+`HEAD`). Elle compile un binaire Linux/amd64 statique, prépare une archive avec
+le binaire, les templates et ressources statiques de `web/`, la configuration et
+un dossier `data/` vide, puis publie le tout via GitHub CLI.
+
+```bash
+# 1. créer le tag annoté sur HEAD
+git tag -a v0.1.1 -m "v0.1.1"
+
+# 2. pousser le commit et le tag
+git push origin main
+git push origin v0.1.1
+
+# 3. construire et publier la release
+make release TAG=v0.1.1
+
+# ou tester le packaging sans publier
+DRY_RUN=1 ./scripts/release.sh v0.1.1
+```
+
+Le binaire charge ses templates via `os.DirFS("web")` : le dossier `web/` doit
+donc rester **à côté du binaire**. L'archive extraite contient :
+
+```text
+ticketing-v0.1.1-linux-amd64/
+├── ticketing
+├── config.yaml
+├── README.md
+├── data/
+└── web/
+    ├── templates/
+    └── static/
+```
+
+Utilisation :
+
+```bash
+tar -xzf ticketing-v0.1.1-linux-amd64.tar.gz
+cd ticketing-v0.1.1-linux-amd64
+./ticketing
+```
 
 ## Structure du projet
 
