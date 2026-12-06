@@ -17,6 +17,7 @@ func TestQueriesReturnSQL(t *testing.T) {
 		"ListComments":           q.ListComments(),
 		"InsertOperator":         q.InsertOperator(),
 		"SelectOperatorByEmail":  q.SelectOperatorByEmail(),
+		"AuthenticateOperator":   q.AuthenticateOperator("a@b.c", "hash"),
 		"SelectOperatorByID":     q.SelectOperatorByID(),
 		"ListOperators":          q.ListOperators(),
 		"CountOperators":         q.CountOperators(),

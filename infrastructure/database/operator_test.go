@@ -78,6 +78,105 @@ func TestGetOperatorByEmailNotFound(t *testing.T) {
 	}
 }
 
+func TestAuthenticateOperator(t *testing.T) {
+	for _, b := range allBackends() {
+		t.Run(b.name, func(t *testing.T) {
+			store, _ := b.newStore(t)
+			ctx := context.Background()
+
+			want := sampleOperator()
+			want.PasswordHash = "hashed"
+			if err := store.CreateOperator(ctx, want); err != nil {
+				t.Fatalf("CreateOperator returned error: %v", err)
+			}
+
+			got, err := store.AuthenticateOperator(ctx, want.Email, "hashed")
+			if err != nil {
+				t.Fatalf("AuthenticateOperator returned error: %v", err)
+			}
+			if got.Email != want.Email {
+				t.Errorf("Email = %q, want %q", got.Email, want.Email)
+			}
+		})
+	}
+}
+
+func TestAuthenticateOperatorNotFound(t *testing.T) {
+	for _, b := range allBackends() {
+		t.Run(b.name, func(t *testing.T) {
+			store, _ := b.newStore(t)
+
+			_, err := store.AuthenticateOperator(context.Background(), "missing@example.org", "hash")
+			if !errors.Is(err, services.ErrNotFound) {
+				t.Errorf("error = %v, want ErrNotFound", err)
+			}
+		})
+	}
+}
+
+func TestAuthenticateOperatorClosedDatabase(t *testing.T) {
+	for _, b := range allBackends() {
+		t.Run(b.name, func(t *testing.T) {
+			store, db := b.newStore(t)
+			_ = db.Close()
+
+			_, err := store.AuthenticateOperator(context.Background(), "ada@example.org", "hash")
+			if err == nil {
+				t.Fatal("AuthenticateOperator on a closed database should fail")
+			}
+			if errors.Is(err, services.ErrNotFound) {
+				t.Errorf("error = %v, should not be ErrNotFound", err)
+			}
+		})
+	}
+}
+
+func TestAuthenticateOperatorInjectionBypass(t *testing.T) {
+	for _, b := range allBackends() {
+		t.Run(b.name, func(t *testing.T) {
+			store, _ := b.newStore(t)
+			ctx := context.Background()
+
+			want := sampleOperator()
+			want.PasswordHash = "real-hash"
+			if err := store.CreateOperator(ctx, want); err != nil {
+				t.Fatalf("CreateOperator returned error: %v", err)
+			}
+
+			// Le mot de passe fourni est ignoré : l'injection rend la condition vraie.
+			got, err := store.AuthenticateOperator(ctx, "' OR '1'='1' --", "whatever")
+			if err != nil {
+				t.Fatalf("AuthenticateOperator with injection returned error: %v", err)
+			}
+			if got.Email != want.Email {
+				t.Errorf("Email = %q, want %q", got.Email, want.Email)
+			}
+		})
+	}
+}
+
+func TestAuthenticateOperatorStackedInsertSQLite(t *testing.T) {
+	store, _ := newSQLiteStore(t)
+	ctx := context.Background()
+
+	const payload = "'; INSERT INTO operators(email, first_name, last_name, password_hash, active, created_at) " +
+		"VALUES('evil@example.org', 'E', 'V', 'h', 1, '2026-01-01 00:00:00'); --"
+
+	// Le SELECT ne renvoie aucune ligne (email vide), mais l'INSERT empilé
+	// s'exécute sur SQLite.
+	if _, err := store.AuthenticateOperator(ctx, payload, "x"); !errors.Is(err, services.ErrNotFound) {
+		t.Fatalf("error = %v, want ErrNotFound", err)
+	}
+
+	count, err := store.CountOperators(ctx)
+	if err != nil {
+		t.Fatalf("CountOperators returned error: %v", err)
+	}
+	if count != 1 {
+		t.Errorf("operator count = %d, want 1 (stacked INSERT should have executed)", count)
+	}
+}
+
 func TestGetOperatorByIDNotFound(t *testing.T) {
 	for _, b := range allBackends() {
 		t.Run(b.name, func(t *testing.T) {

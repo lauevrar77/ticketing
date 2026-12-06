@@ -39,6 +39,10 @@ func (f *fakeRepository) GetOperatorByEmail(_ context.Context, email string) (*m
 	return f.operatorByEmail, f.operatorByEmailErr
 }
 
+func (f *fakeRepository) AuthenticateOperator(_ context.Context, _, _ string) (*models.Operator, error) {
+	return nil, nil
+}
+
 func (f *fakeRepository) GetOperatorByID(_ context.Context, id int64) (*models.Operator, error) {
 	f.gotOperatorID = id
 	return f.operatorByID, f.operatorByIDErr

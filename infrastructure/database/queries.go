@@ -28,6 +28,7 @@ type Queries interface {
 	// Opérateurs.
 	InsertOperator() string
 	SelectOperatorByEmail() string
+	AuthenticateOperator(email, passwordHash string) string
 	SelectOperatorByID() string
 	ListOperators() string
 	CountOperators() string

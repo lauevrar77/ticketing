@@ -39,6 +39,14 @@ Prévu ensuite :
 - Liste des tickets **filtrée par statut**.
 - Ajout (contrôlé) de vulnérabilités : SQLi, XSS, IDOR, CSRF, jeton faible, etc.
 
+## Vulnérabilités (documentation pédagogique)
+
+Des vulnérabilités sont **ajoutées volontairement** à des fins d'exercice. Elles
+sont documentées (définition, exploitation, impact, remédiation) dans
+[`docs/vulnerabilities/`](docs/vulnerabilities/README.md), avec un scénario
+guidé pas à pas dans
+[`docs/vulnerabilities/tutorial.md`](docs/vulnerabilities/tutorial.md).
+
 ## Architecture (3 tiers / MVC)
 
 ```

@@ -13,7 +13,7 @@
       {{ range .Tickets }}
       <li class="flex items-start justify-between gap-4 px-4 py-3">
         <div>
-          <a href="/tickets/{{ .PublicToken }}" class="font-medium text-indigo-600 hover:text-indigo-500">{{ .Title }}</a>
+          <a href="/tickets/{{ .PublicToken }}" class="font-medium text-indigo-600 hover:text-indigo-500">{{ safeHTML .Title }}</a>
           <p class="text-xs text-slate-500">Mis à jour le {{ formatTime .UpdatedAt }}</p>
         </div>
         <div class="flex shrink-0 items-center gap-3">

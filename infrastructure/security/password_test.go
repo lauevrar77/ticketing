@@ -1,44 +1,23 @@
 package security
 
-import (
-	"crypto/rand"
-	"errors"
-	"strings"
-	"testing"
-)
+import "testing"
 
-type failingReader struct{}
-
-func (failingReader) Read([]byte) (int, error) { return 0, errors.New("no entropy") }
-
-func testHasher() *Hasher {
-	return &Hasher{iterations: 1000, keyLength: 32, rand: rand.Reader}
-}
-
-func TestNewHasherUsesDefaults(t *testing.T) {
+func TestNewHasher(t *testing.T) {
 	h := NewHasher()
-
-	if h.iterations != defaultIterations {
-		t.Errorf("iterations = %d, want %d", h.iterations, defaultIterations)
-	}
-	if h.keyLength != defaultKeyLength {
-		t.Errorf("keyLength = %d, want %d", h.keyLength, defaultKeyLength)
-	}
-	if h.rand == nil {
-		t.Error("rand reader should be set")
+	if h == nil {
+		t.Fatal("NewHasher returned nil")
 	}
 }
 
 func TestHashAndVerifyRoundTrip(t *testing.T) {
-	h := testHasher()
+	h := NewHasher()
 
 	encoded, err := h.Hash("s3cret")
 	if err != nil {
 		t.Fatalf("Hash returned error: %v", err)
 	}
-
-	if !strings.HasPrefix(encoded, algorithm+"$1000$") {
-		t.Errorf("encoded = %q, want prefix %q", encoded, algorithm+"$1000$")
+	if len(encoded) != 64 {
+		t.Errorf("Hash length = %d, want 64 (SHA-256 hex)", len(encoded))
 	}
 	if !h.Verify(encoded, "s3cret") {
 		t.Error("Verify should accept the correct password")
@@ -48,8 +27,8 @@ func TestHashAndVerifyRoundTrip(t *testing.T) {
 	}
 }
 
-func TestHashProducesDistinctSalts(t *testing.T) {
-	h := testHasher()
+func TestHashIsDeterministic(t *testing.T) {
+	h := NewHasher()
 
 	first, err := h.Hash("same")
 	if err != nil {
@@ -60,56 +39,31 @@ func TestHashProducesDistinctSalts(t *testing.T) {
 		t.Fatalf("Hash returned error: %v", err)
 	}
 
-	if first == second {
-		t.Error("two hashes of the same password should differ (random salt)")
+	if first != second {
+		t.Errorf("hashes differ: %q vs %q (unsalted SHA-256 must be deterministic)", first, second)
 	}
 }
 
-func TestHashSaltError(t *testing.T) {
-	h := &Hasher{iterations: 1000, keyLength: 32, rand: failingReader{}}
+func TestHashKnownValue(t *testing.T) {
+	h := NewHasher()
 
-	_, err := h.Hash("s3cret")
-	if err == nil || !strings.Contains(err.Error(), "generate salt") {
-		t.Errorf("error = %v, want generate salt error", err)
-	}
-}
-
-func TestHashDeriveError(t *testing.T) {
-	h := &Hasher{iterations: 1000, keyLength: 0, rand: rand.Reader}
-
-	_, err := h.Hash("s3cret")
-	if err == nil || !strings.Contains(err.Error(), "derive key") {
-		t.Errorf("error = %v, want derive key error", err)
-	}
-}
-
-func TestVerifyMalformedHash(t *testing.T) {
-	h := testHasher()
-
-	valid, err := h.Hash("s3cret")
+	got, err := h.Hash("password")
 	if err != nil {
 		t.Fatalf("Hash returned error: %v", err)
 	}
-	parts := strings.Split(valid, "$")
-
-	tests := []struct {
-		name    string
-		encoded string
-	}{
-		{name: "too few parts", encoded: strings.Join(parts[:3], "$")},
-		{name: "too many parts", encoded: valid + "$extra"},
-		{name: "wrong algorithm", encoded: "scrypt$1000$" + parts[2] + "$" + parts[3]},
-		{name: "bad iterations", encoded: algorithm + "$notanumber$" + parts[2] + "$" + parts[3]},
-		{name: "bad salt", encoded: algorithm + "$1000$!!!$" + parts[3]},
-		{name: "bad key", encoded: algorithm + "$1000$" + parts[2] + "$!!!"},
-		{name: "empty key", encoded: algorithm + "$1000$" + parts[2] + "$"},
+	const want = "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8"
+	if got != want {
+		t.Errorf("Hash(%q) = %q, want %q", "password", got, want)
 	}
+}
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if h.Verify(tc.encoded, "s3cret") {
-				t.Errorf("Verify(%q) = true, want false", tc.encoded)
-			}
-		})
+func TestVerifyRejectsForeignHash(t *testing.T) {
+	h := NewHasher()
+
+	if h.Verify("", "s3cret") {
+		t.Error("Verify with an empty hash should be false")
+	}
+	if h.Verify("deadbeef", "s3cret") {
+		t.Error("Verify with a foreign hash should be false")
 	}
 }

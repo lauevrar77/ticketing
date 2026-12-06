@@ -16,6 +16,9 @@ func validFS() fstest.MapFS {
 		"templates/ticket/new.html": &fstest.MapFile{
 			Data: []byte(`{{ define "page" }}{{ template "partial" . }}{{ end }}`),
 		},
+		"templates/ticket/xss.html": &fstest.MapFile{
+			Data: []byte(`{{ define "xss" }}{{ safeHTML . }}{{ end }}`),
+		},
 		"templates/auth/login.html": &fstest.MapFile{
 			Data: []byte(`{{ define "login" }}login{{ end }}`),
 		},
@@ -92,5 +95,27 @@ func TestFormatTime(t *testing.T) {
 	ts := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	if got := formatTime(ts); got != "04/03/2026 05:06" {
 		t.Errorf("formatTime = %q, want %q", got, "04/03/2026 05:06")
+	}
+}
+
+func TestSafeHTML(t *testing.T) {
+	got := string(safeHTML(`<b>x</b>`))
+	if got != `<b>x</b>` {
+		t.Errorf("safeHTML = %q, want unescaped HTML", got)
+	}
+}
+
+func TestRenderSafeHTML(t *testing.T) {
+	r, err := New(validFS())
+	if err != nil {
+		t.Fatalf("New returned error: %v", err)
+	}
+
+	var buf bytes.Buffer
+	if err := r.Render(&buf, "xss", `<script>alert(1)</script>`); err != nil {
+		t.Fatalf("Render returned error: %v", err)
+	}
+	if got := buf.String(); got != `<script>alert(1)</script>` {
+		t.Errorf("rendered = %q, want raw script (stored XSS)", got)
 	}
 }
