@@ -32,6 +32,14 @@ parts of the `WHERE` clause are attacker-controllable.
 The login form (`POST /login`) takes `email`, `password` and `csrf_token`.
 Submit the payload in the **email** field.
 
+> **Client-side validation.** The email field used to be an
+> `<input type="email">`, which the browser validates before submitting and
+> which rejects payloads such as `' OR '1'='1' --`. That is **not** a security
+> control: it is bypassed with DevTools (remove the `type`/`required`
+> attributes), a `novalidate` bookmarklet, an intercepting proxy (Burp, Caido),
+> or `curl`. In this lab the field is a plain `type="text"` so the payload can be
+> typed directly — the **server-side** injection is what matters.
+
 ### 1. Authentication bypass
 
 ```

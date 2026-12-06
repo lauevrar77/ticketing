@@ -48,6 +48,11 @@ SELECT ... FROM operators WHERE email = '' OR '1'='1' --' AND password_hash = '.
 The condition is always true; we are logged in as the **first operator**
 (`operateur@ifapme.be`). Details: [`sql-injection/README.md`](sql-injection/README.md).
 
+> The login field is a plain `type="text"` in this lab so you can paste the
+> payload straight in. On a real target it is often `<input type="email">`,
+> which the browser blocks — bypass it with DevTools/an intercepting proxy: the
+> server still receives whatever you send.
+
 > In a browser you just fill the form. From the command line, remember the form
 > also sends a `csrf_token`, so fetch `GET /login` first and reuse the
 > `csrf_token` cookie/field.
