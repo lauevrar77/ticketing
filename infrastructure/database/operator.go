@@ -38,6 +38,15 @@ func (s *Store) GetOperatorByID(ctx context.Context, id int64) (*models.Operator
 	return scanOperatorOrNotFound(s.db.QueryRowContext(ctx, s.queries.SelectOperatorByID(), id))
 }
 
+// AuthenticateOperator renvoie l'opérateur dont l'email et l'empreinte de mot
+// de passe correspondent, ou services.ErrNotFound.
+//
+// ⚠️ Vulnérabilité volontaire : la requête est construite par concaténation
+// (voir les implémentations de Queries), ce qui ouvre une injection SQL.
+func (s *Store) AuthenticateOperator(ctx context.Context, email, passwordHash string) (*models.Operator, error) {
+	return scanOperatorOrNotFound(s.db.QueryRowContext(ctx, s.queries.AuthenticateOperator(email, passwordHash)))
+}
+
 // ListOperators renvoie tous les opérateurs, par ordre de création.
 func (s *Store) ListOperators(ctx context.Context) ([]*models.Operator, error) {
 	rows, err := s.db.QueryContext(ctx, s.queries.ListOperators())

@@ -42,20 +42,25 @@ func New(
 }
 
 // Login vérifie les identifiants et crée une session.
+//
+// ⚠️ Vulnérabilité volontaire : la vérification du mot de passe se fait dans la
+// requête SQL (AuthenticateOperator), construite par concaténation. Voir
+// docs/vulnerabilities/sql-injection.
 func (s *Service) Login(ctx context.Context, email, password string) (string, *models.Operator, error) {
-	operator, err := s.operators.GetOperatorByEmail(ctx, strings.TrimSpace(email))
+	hash, err := s.hasher.Hash(password)
+	if err != nil {
+		return "", nil, fmt.Errorf("hash password: %w", err)
+	}
+
+	operator, err := s.operators.AuthenticateOperator(ctx, strings.TrimSpace(email), hash)
 	if err != nil {
 		if errors.Is(err, services.ErrNotFound) {
 			return "", nil, services.ErrInvalidCredentials
 		}
-		return "", nil, fmt.Errorf("get operator: %w", err)
+		return "", nil, fmt.Errorf("authenticate operator: %w", err)
 	}
 
 	if !operator.Active {
-		return "", nil, services.ErrInvalidCredentials
-	}
-
-	if !s.hasher.Verify(operator.PasswordHash, password) {
 		return "", nil, services.ErrInvalidCredentials
 	}
 

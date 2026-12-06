@@ -61,6 +61,18 @@ func (Queries) SelectOperatorByEmail() string {
 		FROM operators WHERE email = ?`
 }
 
+// AuthenticateOperator sélectionne un opérateur par email et empreinte de mot
+// de passe.
+//
+// ⚠️ Vulnérabilité volontaire : la requête est construite par concaténation
+// au lieu d'être paramétrée, ce qui ouvre une injection SQL. Voir
+// docs/vulnerabilities/sql-injection.
+func (Queries) AuthenticateOperator(email, passwordHash string) string {
+	return `SELECT
+		id, email, first_name, last_name, password_hash, active, created_at
+		FROM operators WHERE email = '` + email + `' AND password_hash = '` + passwordHash + `'`
+}
+
 // SelectOperatorByID sélectionne un opérateur par identifiant.
 func (Queries) SelectOperatorByID() string {
 	return `SELECT

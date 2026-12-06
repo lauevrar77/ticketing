@@ -7,8 +7,8 @@ import (
 )
 
 func ExampleHasher_Verify() {
-	// Hachage PBKDF2-HMAC-SHA256 de "secret", sel "0123456789abcdef".
-	const encoded = "pbkdf2_sha256$100000$MDEyMzQ1Njc4OWFiY2RlZg$plwZLotEAEMO707yToj/A2wZs5Moai9JwWz+JsVD+Cc"
+	// Empreinte SHA-256 non salée de "secret".
+	const encoded = "2bb80d537b1da3e38bd30361aa855686bde0eacd7162fef6a25fe97bf527a25b"
 
 	hasher := security.NewHasher()
 	fmt.Println(hasher.Verify(encoded, "secret"))

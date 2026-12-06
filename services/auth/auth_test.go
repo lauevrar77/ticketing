@@ -15,6 +15,11 @@ type fakeRepository struct {
 	operatorByEmailErr error
 	gotEmail           string
 
+	authOperator *models.Operator
+	authErr      error
+	gotAuthEmail string
+	gotAuthHash  string
+
 	operatorByID    *models.Operator
 	operatorByIDErr error
 	gotOperatorID   int64
@@ -33,6 +38,12 @@ type fakeRepository struct {
 func (f *fakeRepository) GetOperatorByEmail(_ context.Context, email string) (*models.Operator, error) {
 	f.gotEmail = email
 	return f.operatorByEmail, f.operatorByEmailErr
+}
+
+func (f *fakeRepository) AuthenticateOperator(_ context.Context, email, passwordHash string) (*models.Operator, error) {
+	f.gotAuthEmail = email
+	f.gotAuthHash = passwordHash
+	return f.authOperator, f.authErr
 }
 
 func (f *fakeRepository) GetOperatorByID(_ context.Context, id int64) (*models.Operator, error) {
@@ -87,19 +98,26 @@ func (g *fakeGenerator) Token() (string, error) {
 }
 
 type fakeHasher struct {
+	hashResult string
+	hashErr    error
+	gotHashed  string
+	hashCalls  int
+
 	verifyResult bool
 	gotEncoded   string
 	gotPlain     string
+}
+
+func (h *fakeHasher) Hash(plain string) (string, error) {
+	h.hashCalls++
+	h.gotHashed = plain
+	return h.hashResult, h.hashErr
 }
 
 func (h *fakeHasher) Verify(encoded, plain string) bool {
 	h.gotEncoded = encoded
 	h.gotPlain = plain
 	return h.verifyResult
-}
-
-func (h *fakeHasher) Hash(plain string) (string, error) {
-	return "", nil
 }
 
 func fixedNow() time.Time {
@@ -114,9 +132,9 @@ func newService(repo *fakeRepository, gen *fakeGenerator, hasher *fakeHasher) *S
 
 func TestLoginSuccess(t *testing.T) {
 	operator := &models.Operator{ID: 7, Email: "op@example.org", PasswordHash: "hash", Active: true}
-	repo := &fakeRepository{operatorByEmail: operator}
+	repo := &fakeRepository{authOperator: operator}
 	gen := &fakeGenerator{token: "session-token"}
-	hasher := &fakeHasher{verifyResult: true}
+	hasher := &fakeHasher{hashResult: "hashed-secret"}
 	svc := newService(repo, gen, hasher)
 
 	token, got, err := svc.Login(context.Background(), "  op@example.org  ", "secret")
@@ -129,11 +147,14 @@ func TestLoginSuccess(t *testing.T) {
 	if got != operator {
 		t.Error("Login should return the authenticated operator")
 	}
-	if repo.gotEmail != "op@example.org" {
-		t.Errorf("repository received email %q, want trimmed", repo.gotEmail)
+	if hasher.gotHashed != "secret" {
+		t.Errorf("hasher received %q, want secret", hasher.gotHashed)
 	}
-	if hasher.gotEncoded != "hash" || hasher.gotPlain != "secret" {
-		t.Errorf("hasher received %q / %q, want hash / secret", hasher.gotEncoded, hasher.gotPlain)
+	if repo.gotAuthEmail != "op@example.org" {
+		t.Errorf("repository received email %q, want trimmed", repo.gotAuthEmail)
+	}
+	if repo.gotAuthHash != "hashed-secret" {
+		t.Errorf("repository received hash %q, want hashed-secret", repo.gotAuthHash)
 	}
 	if repo.gotSession == nil {
 		t.Fatal("repository did not receive a session")
@@ -147,9 +168,9 @@ func TestLoginSuccess(t *testing.T) {
 }
 
 func TestLoginOperatorNotFound(t *testing.T) {
-	repo := &fakeRepository{operatorByEmailErr: services.ErrNotFound}
+	repo := &fakeRepository{authErr: services.ErrNotFound}
 	gen := &fakeGenerator{token: "unused"}
-	svc := newService(repo, gen, &fakeHasher{verifyResult: true})
+	svc := newService(repo, gen, &fakeHasher{hashResult: "h"})
 
 	_, _, err := svc.Login(context.Background(), "missing@example.org", "secret")
 	if !errors.Is(err, services.ErrInvalidCredentials) {
@@ -162,7 +183,7 @@ func TestLoginOperatorNotFound(t *testing.T) {
 
 func TestLoginStoreError(t *testing.T) {
 	wantErr := errors.New("db error")
-	repo := &fakeRepository{operatorByEmailErr: wantErr}
+	repo := &fakeRepository{authErr: wantErr}
 	svc := newService(repo, &fakeGenerator{}, &fakeHasher{})
 
 	_, _, err := svc.Login(context.Background(), "op@example.org", "secret")
@@ -171,29 +192,22 @@ func TestLoginStoreError(t *testing.T) {
 	}
 }
 
-func TestLoginWrongPassword(t *testing.T) {
-	operator := &models.Operator{ID: 7, PasswordHash: "hash", Active: true}
-	repo := &fakeRepository{operatorByEmail: operator}
-	gen := &fakeGenerator{token: "unused"}
-	svc := newService(repo, gen, &fakeHasher{verifyResult: false})
+func TestLoginHashError(t *testing.T) {
+	wantErr := errors.New("no entropy")
+	repo := &fakeRepository{}
+	svc := newService(repo, &fakeGenerator{}, &fakeHasher{hashErr: wantErr})
 
-	_, _, err := svc.Login(context.Background(), "op@example.org", "wrong")
-	if !errors.Is(err, services.ErrInvalidCredentials) {
-		t.Errorf("error = %v, want ErrInvalidCredentials", err)
-	}
-	if gen.calls != 0 {
-		t.Error("session token should not be generated on bad credentials")
-	}
-	if repo.gotSession != nil {
-		t.Error("no session should be created on bad credentials")
+	_, _, err := svc.Login(context.Background(), "op@example.org", "secret")
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
 	}
 }
 
 func TestLoginTokenError(t *testing.T) {
 	wantErr := errors.New("no entropy")
-	repo := &fakeRepository{operatorByEmail: &models.Operator{ID: 7, PasswordHash: "hash", Active: true}}
+	repo := &fakeRepository{authOperator: &models.Operator{ID: 7, PasswordHash: "hash", Active: true}}
 	gen := &fakeGenerator{err: wantErr}
-	svc := newService(repo, gen, &fakeHasher{verifyResult: true})
+	svc := newService(repo, gen, &fakeHasher{hashResult: "h"})
 
 	_, _, err := svc.Login(context.Background(), "op@example.org", "secret")
 	if !errors.Is(err, wantErr) {
@@ -204,10 +218,10 @@ func TestLoginTokenError(t *testing.T) {
 func TestLoginCreateSessionError(t *testing.T) {
 	wantErr := errors.New("db error")
 	repo := &fakeRepository{
-		operatorByEmail:  &models.Operator{ID: 7, PasswordHash: "hash", Active: true},
+		authOperator:     &models.Operator{ID: 7, PasswordHash: "hash", Active: true},
 		createSessionErr: wantErr,
 	}
-	svc := newService(repo, &fakeGenerator{token: "tok"}, &fakeHasher{verifyResult: true})
+	svc := newService(repo, &fakeGenerator{token: "tok"}, &fakeHasher{hashResult: "h"})
 
 	_, _, err := svc.Login(context.Background(), "op@example.org", "secret")
 	if !errors.Is(err, wantErr) {
@@ -216,9 +230,9 @@ func TestLoginCreateSessionError(t *testing.T) {
 }
 
 func TestLoginInactiveOperator(t *testing.T) {
-	repo := &fakeRepository{operatorByEmail: &models.Operator{ID: 7, PasswordHash: "hash", Active: false}}
+	repo := &fakeRepository{authOperator: &models.Operator{ID: 7, PasswordHash: "hash", Active: false}}
 	gen := &fakeGenerator{token: "unused"}
-	svc := newService(repo, gen, &fakeHasher{verifyResult: true})
+	svc := newService(repo, gen, &fakeHasher{hashResult: "h"})
 
 	_, _, err := svc.Login(context.Background(), "op@example.org", "secret")
 	if !errors.Is(err, services.ErrInvalidCredentials) {

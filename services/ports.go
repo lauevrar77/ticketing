@@ -24,6 +24,7 @@ type TicketRepository interface {
 type OperatorRepository interface {
 	CreateOperator(ctx context.Context, operator *models.Operator) error
 	GetOperatorByEmail(ctx context.Context, email string) (*models.Operator, error)
+	AuthenticateOperator(ctx context.Context, email, passwordHash string) (*models.Operator, error)
 	GetOperatorByID(ctx context.Context, id int64) (*models.Operator, error)
 	ListOperators(ctx context.Context) ([]*models.Operator, error)
 	CountOperators(ctx context.Context) (int, error)
