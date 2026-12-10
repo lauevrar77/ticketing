@@ -275,6 +275,30 @@ func TestNewRouterRegistersRoutes(t *testing.T) {
 	}
 }
 
+func TestNewRouterPublicCommentRoute(t *testing.T) {
+	cfg := sqliteConfig(t)
+	db := openTestDB(t, cfg)
+	if err := database.Migrate(context.Background(), db, sqlite.Queries{}); err != nil {
+		t.Fatalf("Migrate returned error: %v", err)
+	}
+	store := database.New(db, sqlite.Queries{})
+
+	router, err := buildRouter(store, security.NewHasher(), cfg, webFS(), testLogger())
+	if err != nil {
+		t.Fatalf("buildRouter returned error: %v", err)
+	}
+
+	request := httptest.NewRequest(http.MethodPost, "/tickets/missing/comments", strings.NewReader("author=Anon&comment=hello"))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recorder := httptest.NewRecorder()
+
+	router.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusNotFound {
+		t.Errorf("POST /tickets/missing/comments status = %d, want %d (no session redirect)", recorder.Code, http.StatusNotFound)
+	}
+}
+
 type fakeHasher struct {
 	hash  string
 	err   error

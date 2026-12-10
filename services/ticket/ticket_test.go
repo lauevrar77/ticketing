@@ -30,6 +30,9 @@ type fakeRepository struct {
 	gotUpdateTicketID int64
 	gotComment        *models.Comment
 
+	createCommentErr  error
+	gotCreatedComment *models.Comment
+
 	commentsResult      []*models.Comment
 	commentsErr         error
 	gotCommentsTicketID int64
@@ -58,6 +61,11 @@ func (f *fakeRepository) UpdateTicketWithComment(_ context.Context, ticketID int
 	f.gotUpdateTicketID = ticketID
 	f.gotComment = comment
 	return f.updateErr
+}
+
+func (f *fakeRepository) CreateComment(_ context.Context, comment *models.Comment) error {
+	f.gotCreatedComment = comment
+	return f.createCommentErr
 }
 
 func (f *fakeRepository) ListComments(_ context.Context, ticketID int64) ([]*models.Comment, error) {
@@ -278,6 +286,65 @@ func TestListTicketsStoreError(t *testing.T) {
 	svc := newService(repo, &fakeGenerator{})
 
 	_, err := svc.ListTickets(context.Background())
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestAddCommentSuccess(t *testing.T) {
+	repo := &fakeRepository{getResult: &models.Ticket{ID: 42, PublicToken: "token"}}
+	svc := newService(repo, &fakeGenerator{})
+
+	comment, err := svc.AddComment(context.Background(), "token", "  Alice  ", "  hello  ")
+	if err != nil {
+		t.Fatalf("AddComment returned error: %v", err)
+	}
+	if repo.gotCreatedComment == nil {
+		t.Fatal("repository did not receive a comment")
+	}
+	if comment != repo.gotCreatedComment {
+		t.Error("returned comment should be the persisted comment")
+	}
+	if comment.TicketID != 42 {
+		t.Errorf("TicketID = %d, want 42", comment.TicketID)
+	}
+	if comment.Author != "Alice" {
+		t.Errorf("Author = %q, want trimmed Alice", comment.Author)
+	}
+	if comment.Body != "hello" {
+		t.Errorf("Body = %q, want trimmed hello", comment.Body)
+	}
+	if !comment.CreatedAt.Equal(fixedNow()) {
+		t.Errorf("CreatedAt = %v, want %v", comment.CreatedAt, fixedNow())
+	}
+}
+
+func TestAddCommentTicketNotFound(t *testing.T) {
+	repo := &fakeRepository{getErr: services.ErrNotFound}
+	svc := newService(repo, &fakeGenerator{})
+
+	_, err := svc.AddComment(context.Background(), "missing", "Alice", "hello")
+	if !errors.Is(err, services.ErrNotFound) {
+		t.Errorf("error = %v, want ErrNotFound", err)
+	}
+}
+
+func TestAddCommentEmptyBody(t *testing.T) {
+	repo := &fakeRepository{getResult: &models.Ticket{ID: 42}}
+	svc := newService(repo, &fakeGenerator{})
+
+	_, err := svc.AddComment(context.Background(), "token", "Alice", "   ")
+	if !errors.Is(err, services.ErrCommentRequired) {
+		t.Errorf("error = %v, want ErrCommentRequired", err)
+	}
+}
+
+func TestAddCommentStoreError(t *testing.T) {
+	wantErr := errors.New("db error")
+	repo := &fakeRepository{getResult: &models.Ticket{ID: 42}, createCommentErr: wantErr}
+	svc := newService(repo, &fakeGenerator{})
+
+	_, err := svc.AddComment(context.Background(), "token", "Alice", "hello")
 	if !errors.Is(err, wantErr) {
 		t.Errorf("error = %v, want wrapped %v", err, wantErr)
 	}

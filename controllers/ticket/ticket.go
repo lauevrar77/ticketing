@@ -25,6 +25,7 @@ type Service interface {
 	ListTickets(ctx context.Context) ([]*models.Ticket, error)
 	Search(ctx context.Context, term string) ([]*models.Ticket, error)
 	ListComments(ctx context.Context, ticketID int64) ([]*models.Comment, error)
+	AddComment(ctx context.Context, token, author, body string) (*models.Comment, error)
 	UpdateTicket(ctx context.Context, token, author string, status models.Status, comment string) (*models.Ticket, error)
 }
 
@@ -54,6 +55,7 @@ type showTicketData struct {
 	PublicURL string
 	Ticket    *models.Ticket
 	Comments  []*models.Comment
+	Error     string
 }
 
 type listTicketsData struct {
@@ -277,6 +279,64 @@ func (c *Controller) renderTicketUpdateError(w http.ResponseWriter, r *http.Requ
 		Operator:  controllers.OperatorFrom(r.Context()),
 		Ticket:    ticket,
 		Comment:   comment,
+		Error:     message,
+	})
+}
+
+// AddComment ajoute un commentaire à un ticket identifié par son jeton.
+//
+// ⚠️ Vulnérabilité volontaire : cet endpoint ne vérifie NI la session NI le
+// jeton CSRF, ce qui permet de commenter sans être connecté. Voir
+// docs/vulnerabilities/broken-access-control.
+func (c *Controller) AddComment(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+
+	token := r.PathValue("token")
+	author := r.PostFormValue("author")
+	body := r.PostFormValue("comment")
+
+	if _, err := c.service.AddComment(r.Context(), token, author, body); err != nil {
+		if errors.Is(err, services.ErrCommentRequired) {
+			c.renderCommentError(w, r, token, "Le commentaire est obligatoire.")
+			return
+		}
+		if errors.Is(err, services.ErrNotFound) {
+			http.Error(w, "ticket not found", http.StatusNotFound)
+			return
+		}
+		c.Logger().Error("add comment failed", "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	http.Redirect(w, r, "/tickets/"+token, http.StatusSeeOther)
+}
+
+// renderCommentError réaffiche le suivi du ticket avec le message d'erreur du
+// formulaire de commentaire.
+func (c *Controller) renderCommentError(w http.ResponseWriter, r *http.Request, token, message string) {
+	ticket, err := c.service.Get(r.Context(), token)
+	if err != nil {
+		c.Logger().Error("get ticket failed", "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	comments, err := c.service.ListComments(r.Context(), ticket.ID)
+	if err != nil {
+		c.Logger().Error("list comments failed", "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	c.Render(w, http.StatusBadRequest, showTicketTemplate, &showTicketData{
+		PageTitle: ticket.Title,
+		PublicURL: publicURL(r, token),
+		Ticket:    ticket,
+		Comments:  comments,
 		Error:     message,
 	})
 }

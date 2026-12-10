@@ -287,6 +287,81 @@ func TestUpdateTicketWithCommentSuccess(t *testing.T) {
 	}
 }
 
+func TestCreateCommentSuccess(t *testing.T) {
+	for _, b := range allBackends() {
+		t.Run(b.name, func(t *testing.T) {
+			store, _ := b.newStore(t)
+			ctx := context.Background()
+
+			ticket := sampleTicket()
+			if err := store.CreateTicket(ctx, ticket); err != nil {
+				t.Fatalf("CreateTicket returned error: %v", err)
+			}
+			stored, err := store.GetTicketByToken(ctx, ticket.PublicToken)
+			if err != nil {
+				t.Fatalf("GetTicketByToken returned error: %v", err)
+			}
+
+			now := time.Date(2026, 4, 5, 6, 7, 8, 0, time.UTC)
+			comment := &models.Comment{
+				TicketID:  stored.ID,
+				Author:    "Anonyme",
+				Body:      "Commentaire public",
+				CreatedAt: now,
+			}
+			if err := store.CreateComment(ctx, comment); err != nil {
+				t.Fatalf("CreateComment returned error: %v", err)
+			}
+
+			comments, err := store.ListComments(ctx, stored.ID)
+			if err != nil {
+				t.Fatalf("ListComments returned error: %v", err)
+			}
+			if len(comments) != 1 {
+				t.Fatalf("len(comments) = %d, want 1", len(comments))
+			}
+			if comments[0].Body != "Commentaire public" {
+				t.Errorf("Body = %q", comments[0].Body)
+			}
+			if comments[0].Author != "Anonyme" {
+				t.Errorf("Author = %q", comments[0].Author)
+			}
+			if !comments[0].CreatedAt.Equal(now) {
+				t.Errorf("CreatedAt = %v, want %v", comments[0].CreatedAt, now)
+			}
+		})
+	}
+}
+
+func TestCreateCommentClosedDatabase(t *testing.T) {
+	for _, b := range allBackends() {
+		t.Run(b.name, func(t *testing.T) {
+			store, db := b.newStore(t)
+			_ = db.Close()
+
+			if err := store.CreateComment(context.Background(), &models.Comment{}); err == nil {
+				t.Fatal("CreateComment on a closed database should fail")
+			}
+		})
+	}
+}
+
+func TestCreateCommentInsertError(t *testing.T) {
+	for _, b := range allBackends() {
+		t.Run(b.name, func(t *testing.T) {
+			store, db := b.newStore(t)
+			ctx := context.Background()
+			if _, err := db.ExecContext(ctx, "DROP TABLE ticket_comments"); err != nil {
+				t.Fatalf("drop ticket_comments: %v", err)
+			}
+
+			if err := store.CreateComment(ctx, &models.Comment{}); err == nil {
+				t.Fatal("CreateComment should fail when the comments table is missing")
+			}
+		})
+	}
+}
+
 func TestUpdateTicketWithCommentUpdateError(t *testing.T) {
 	for _, b := range allBackends() {
 		t.Run(b.name, func(t *testing.T) {

@@ -92,6 +92,33 @@ func (s *Service) ListComments(ctx context.Context, ticketID int64) ([]*models.C
 	return comments, nil
 }
 
+// AddComment enregistre un commentaire sur le ticket identifié par son jeton,
+// sans exiger de session opérateur ni changer le statut du ticket.
+func (s *Service) AddComment(ctx context.Context, token, author, body string) (*models.Comment, error) {
+	ticket, err := s.Get(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	trimmed := strings.TrimSpace(body)
+	if trimmed == "" {
+		return nil, services.ErrCommentRequired
+	}
+
+	comment := &models.Comment{
+		TicketID:  ticket.ID,
+		Author:    strings.TrimSpace(author),
+		Body:      trimmed,
+		CreatedAt: s.now(),
+	}
+
+	if err := s.repository.CreateComment(ctx, comment); err != nil {
+		return nil, fmt.Errorf("create comment: %w", err)
+	}
+
+	return comment, nil
+}
+
 // UpdateTicket change le statut d'un ticket et enregistre le commentaire associé.
 func (s *Service) UpdateTicket(ctx context.Context, token, author string, status models.Status, comment string) (*models.Ticket, error) {
 	ticket, err := s.Get(ctx, token)

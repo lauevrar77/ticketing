@@ -107,6 +107,22 @@ func (s *Store) UpdateTicketWithComment(ctx context.Context, ticketID int64, com
 	return nil
 }
 
+// CreateComment enregistre un commentaire isolé sur un ticket, sans changer son
+// statut.
+func (s *Store) CreateComment(ctx context.Context, comment *models.Comment) error {
+	if _, err := s.db.ExecContext(ctx, s.queries.InsertComment(),
+		comment.TicketID,
+		comment.Author,
+		comment.Body,
+		string(comment.OldStatus),
+		string(comment.NewStatus),
+		comment.CreatedAt,
+	); err != nil {
+		return fmt.Errorf("insert comment: %w", err)
+	}
+	return nil
+}
+
 // ListComments renvoie les commentaires d'un ticket, du plus ancien au plus récent.
 func (s *Store) ListComments(ctx context.Context, ticketID int64) ([]*models.Comment, error) {
 	rows, err := s.db.QueryContext(ctx, s.queries.ListComments(), ticketID)
