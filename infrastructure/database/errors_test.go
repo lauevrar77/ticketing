@@ -19,6 +19,7 @@ type failingQueries struct {
 	columnAdditions []database.ColumnAddition
 	columnExists    string
 	listTickets     string
+	searchTickets   string
 	listOperators   string
 	listComments    string
 }
@@ -30,6 +31,8 @@ func (f failingQueries) ColumnAdditions() []database.ColumnAddition { return f.c
 func (f failingQueries) ColumnExists(string) string { return f.columnExists }
 
 func (f failingQueries) ListTickets() string { return f.listTickets }
+
+func (f failingQueries) SearchTickets(string) string { return f.searchTickets }
 
 func (f failingQueries) ListOperators() string { return f.listOperators }
 
@@ -105,6 +108,20 @@ func TestListTicketsScanError(t *testing.T) {
 
 	if _, err := store.ListTickets(context.Background()); err == nil {
 		t.Fatal("ListTickets should fail when the row cannot be scanned")
+	}
+}
+
+func TestSearchTicketsScanError(t *testing.T) {
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "search.db"))
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer db.Close()
+
+	store := database.New(db, failingQueries{searchTickets: "SELECT 1"})
+
+	if _, err := store.SearchTickets(context.Background(), "x"); err == nil {
+		t.Fatal("SearchTickets should fail when the row cannot be scanned")
 	}
 }
 

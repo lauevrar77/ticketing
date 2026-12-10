@@ -22,6 +22,10 @@ type fakeRepository struct {
 	listResult []*models.Ticket
 	listErr    error
 
+	searchResult  []*models.Ticket
+	searchErr     error
+	gotSearchTerm string
+
 	updateErr         error
 	gotUpdateTicketID int64
 	gotComment        *models.Comment
@@ -43,6 +47,11 @@ func (f *fakeRepository) GetTicketByToken(_ context.Context, token string) (*mod
 
 func (f *fakeRepository) ListTickets(_ context.Context) ([]*models.Ticket, error) {
 	return f.listResult, f.listErr
+}
+
+func (f *fakeRepository) SearchTickets(_ context.Context, term string) ([]*models.Ticket, error) {
+	f.gotSearchTerm = term
+	return f.searchResult, f.searchErr
 }
 
 func (f *fakeRepository) UpdateTicketWithComment(_ context.Context, ticketID int64, comment *models.Comment) error {
@@ -378,6 +387,34 @@ func TestUpdateTicketStoreError(t *testing.T) {
 	svc := newService(repo, &fakeGenerator{})
 
 	_, err := svc.UpdateTicket(context.Background(), "tok", "Alice", models.StatusInProgress, "body")
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestSearchSuccess(t *testing.T) {
+	want := []*models.Ticket{{PublicToken: "a"}}
+	repo := &fakeRepository{searchResult: want}
+	svc := newService(repo, &fakeGenerator{})
+
+	got, err := svc.Search(context.Background(), "réseau")
+	if err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+	if repo.gotSearchTerm != "réseau" {
+		t.Errorf("repository received term %q, want réseau", repo.gotSearchTerm)
+	}
+	if len(got) != 1 || got[0] != want[0] {
+		t.Error("Search should return the repository result")
+	}
+}
+
+func TestSearchStoreError(t *testing.T) {
+	wantErr := errors.New("db error")
+	repo := &fakeRepository{searchErr: wantErr}
+	svc := newService(repo, &fakeGenerator{})
+
+	_, err := svc.Search(context.Background(), "x")
 	if !errors.Is(err, wantErr) {
 		t.Errorf("error = %v, want wrapped %v", err, wantErr)
 	}

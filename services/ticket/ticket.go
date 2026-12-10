@@ -73,6 +73,16 @@ func (s *Service) ListTickets(ctx context.Context) ([]*models.Ticket, error) {
 	return tickets, nil
 }
 
+// Search renvoie les tickets dont le titre contient le terme, du plus récent
+// au plus ancien.
+func (s *Service) Search(ctx context.Context, term string) ([]*models.Ticket, error) {
+	tickets, err := s.repository.SearchTickets(ctx, term)
+	if err != nil {
+		return nil, fmt.Errorf("search tickets: %w", err)
+	}
+	return tickets, nil
+}
+
 // ListComments renvoie les commentaires d'un ticket, du plus ancien au plus récent.
 func (s *Service) ListComments(ctx context.Context, ticketID int64) ([]*models.Comment, error) {
 	comments, err := s.repository.ListComments(ctx, ticketID)

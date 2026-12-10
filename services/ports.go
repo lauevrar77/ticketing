@@ -16,6 +16,7 @@ type TicketRepository interface {
 	CreateTicket(ctx context.Context, ticket *models.Ticket) error
 	GetTicketByToken(ctx context.Context, token string) (*models.Ticket, error)
 	ListTickets(ctx context.Context) ([]*models.Ticket, error)
+	SearchTickets(ctx context.Context, term string) ([]*models.Ticket, error)
 	UpdateTicketWithComment(ctx context.Context, ticketID int64, comment *models.Comment) error
 	ListComments(ctx context.Context, ticketID int64) ([]*models.Comment, error)
 }

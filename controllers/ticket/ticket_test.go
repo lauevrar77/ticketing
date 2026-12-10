@@ -27,6 +27,10 @@ type fakeService struct {
 	listResult []*models.Ticket
 	listErr    error
 
+	searchResult  []*models.Ticket
+	searchErr     error
+	gotSearchTerm string
+
 	commentsResult []*models.Comment
 	commentsErr    error
 
@@ -48,6 +52,11 @@ func (s *fakeService) Get(_ context.Context, _ string) (*models.Ticket, error) {
 
 func (s *fakeService) ListTickets(_ context.Context) ([]*models.Ticket, error) {
 	return s.listResult, s.listErr
+}
+
+func (s *fakeService) Search(_ context.Context, term string) ([]*models.Ticket, error) {
+	s.gotSearchTerm = term
+	return s.searchResult, s.searchErr
 }
 
 func (s *fakeService) ListComments(_ context.Context, _ int64) ([]*models.Comment, error) {
@@ -358,6 +367,51 @@ func TestListTicketsSuccess(t *testing.T) {
 	}
 	if data.CSRF != "csrf-token" {
 		t.Errorf("CSRF = %q, want csrf-token", data.CSRF)
+	}
+	if data.Query != "" {
+		t.Errorf("Query = %q, want empty without a search term", data.Query)
+	}
+	if svc.gotSearchTerm != "" {
+		t.Errorf("Search called with %q, want no search", svc.gotSearchTerm)
+	}
+}
+
+func TestListTicketsSearch(t *testing.T) {
+	operator := &models.Operator{ID: 7}
+	svc := &fakeService{searchResult: []*models.Ticket{{ID: 2}}}
+	renderer := &fakeRenderer{out: "list"}
+	c := newTestController(svc, renderer, &fakeCSRF{token: "csrf-token"})
+	recorder := httptest.NewRecorder()
+
+	request := httptest.NewRequest(http.MethodGet, "/tickets?q=r%C3%A9seau", nil)
+	c.ListTickets(recorder, withOperator(request, operator))
+
+	if recorder.Code != http.StatusOK {
+		t.Errorf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	if svc.gotSearchTerm != "réseau" {
+		t.Errorf("Search term = %q, want réseau", svc.gotSearchTerm)
+	}
+	data, ok := renderer.data.(*listTicketsData)
+	if !ok {
+		t.Fatalf("data type = %T, want *listTicketsData", renderer.data)
+	}
+	if data.Query != "réseau" {
+		t.Errorf("Query = %q, want réseau", data.Query)
+	}
+	if len(data.Tickets) != 1 || data.Tickets[0].ID != 2 {
+		t.Error("Tickets should be the search result")
+	}
+}
+
+func TestListTicketsSearchError(t *testing.T) {
+	c := newTestController(&fakeService{searchErr: errors.New("db error")}, &fakeRenderer{}, &fakeCSRF{})
+	recorder := httptest.NewRecorder()
+
+	c.ListTickets(recorder, httptest.NewRequest(http.MethodGet, "/tickets?q=x", nil))
+
+	if recorder.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want %d", recorder.Code, http.StatusInternalServerError)
 	}
 }
 

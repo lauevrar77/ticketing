@@ -162,6 +162,75 @@ func TestListTicketsClosedDatabase(t *testing.T) {
 	}
 }
 
+func TestSearchTicketsMatchesTitle(t *testing.T) {
+	for _, b := range allBackends() {
+		t.Run(b.name, func(t *testing.T) {
+			store, _ := b.newStore(t)
+			ctx := context.Background()
+
+			matching := sampleTicket()
+			matching.PublicToken = "matching"
+			matching.Title = "Écran cassé"
+
+			other := sampleTicket()
+			other.PublicToken = "other"
+			other.Title = "Clavier manquant"
+
+			if err := store.CreateTicket(ctx, matching); err != nil {
+				t.Fatalf("CreateTicket matching: %v", err)
+			}
+			if err := store.CreateTicket(ctx, other); err != nil {
+				t.Fatalf("CreateTicket other: %v", err)
+			}
+
+			tickets, err := store.SearchTickets(ctx, "cassé")
+			if err != nil {
+				t.Fatalf("SearchTickets returned error: %v", err)
+			}
+			if len(tickets) != 1 {
+				t.Fatalf("len(tickets) = %d, want 1", len(tickets))
+			}
+			if tickets[0].PublicToken != "matching" {
+				t.Errorf("ticket = %q, want matching", tickets[0].PublicToken)
+			}
+		})
+	}
+}
+
+func TestSearchTicketsNoMatch(t *testing.T) {
+	for _, b := range allBackends() {
+		t.Run(b.name, func(t *testing.T) {
+			store, _ := b.newStore(t)
+			ctx := context.Background()
+
+			if err := store.CreateTicket(ctx, sampleTicket()); err != nil {
+				t.Fatalf("CreateTicket returned error: %v", err)
+			}
+
+			tickets, err := store.SearchTickets(ctx, "introuvable")
+			if err != nil {
+				t.Fatalf("SearchTickets returned error: %v", err)
+			}
+			if len(tickets) != 0 {
+				t.Errorf("len(tickets) = %d, want 0", len(tickets))
+			}
+		})
+	}
+}
+
+func TestSearchTicketsClosedDatabase(t *testing.T) {
+	for _, b := range allBackends() {
+		t.Run(b.name, func(t *testing.T) {
+			store, db := b.newStore(t)
+			_ = db.Close()
+
+			if _, err := store.SearchTickets(context.Background(), "x"); err == nil {
+				t.Fatal("SearchTickets on a closed database should fail")
+			}
+		})
+	}
+}
+
 func TestUpdateTicketWithCommentSuccess(t *testing.T) {
 	for _, b := range allBackends() {
 		t.Run(b.name, func(t *testing.T) {

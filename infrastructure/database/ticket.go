@@ -61,6 +61,27 @@ func (s *Store) ListTickets(ctx context.Context) ([]*models.Ticket, error) {
 	return tickets, nil
 }
 
+// SearchTickets renvoie les tickets dont le titre contient le terme, du plus
+// récent au plus ancien.
+func (s *Store) SearchTickets(ctx context.Context, term string) ([]*models.Ticket, error) {
+	rows, err := s.db.QueryContext(ctx, s.queries.SearchTickets(term))
+	if err != nil {
+		return nil, fmt.Errorf("search tickets: %w", err)
+	}
+	defer rows.Close()
+
+	tickets := make([]*models.Ticket, 0)
+	for rows.Next() {
+		ticket, err := scanTicket(rows)
+		if err != nil {
+			return nil, err
+		}
+		tickets = append(tickets, ticket)
+	}
+
+	return tickets, nil
+}
+
 // UpdateTicketWithComment met à jour le statut d'un ticket et enregistre le
 // commentaire qui l'accompagne.
 func (s *Store) UpdateTicketWithComment(ctx context.Context, ticketID int64, comment *models.Comment) error {

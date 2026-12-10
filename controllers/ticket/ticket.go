@@ -23,6 +23,7 @@ type Service interface {
 	Create(ctx context.Context, in models.NewTicket) (*models.Ticket, error)
 	Get(ctx context.Context, token string) (*models.Ticket, error)
 	ListTickets(ctx context.Context) ([]*models.Ticket, error)
+	Search(ctx context.Context, term string) ([]*models.Ticket, error)
 	ListComments(ctx context.Context, ticketID int64) ([]*models.Comment, error)
 	UpdateTicket(ctx context.Context, token, author string, status models.Status, comment string) (*models.Ticket, error)
 }
@@ -60,6 +61,7 @@ type listTicketsData struct {
 	CSRF      string
 	Operator  *models.Operator
 	Tickets   []*models.Ticket
+	Query     string
 }
 
 type editTicketData struct {
@@ -172,7 +174,14 @@ func (c *Controller) ListTickets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tickets, err := c.service.ListTickets(r.Context())
+	query := r.URL.Query().Get("q")
+
+	var tickets []*models.Ticket
+	if query != "" {
+		tickets, err = c.service.Search(r.Context(), query)
+	} else {
+		tickets, err = c.service.ListTickets(r.Context())
+	}
 	if err != nil {
 		c.Logger().Error("list tickets failed", "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -184,6 +193,7 @@ func (c *Controller) ListTickets(w http.ResponseWriter, r *http.Request) {
 		CSRF:      csrfToken,
 		Operator:  controllers.OperatorFrom(r.Context()),
 		Tickets:   tickets,
+		Query:     query,
 	})
 }
 
