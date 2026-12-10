@@ -26,6 +26,7 @@ func newRouter(
 	mux.HandleFunc("POST /tickets", tickets.CreateTicket)
 	mux.HandleFunc("GET /tickets", auth.RequireOperator(tickets.ListTickets))
 	mux.HandleFunc("GET /tickets/{token}", tickets.ShowTicket)
+	mux.HandleFunc("POST /tickets/{token}/comments", tickets.AddComment)
 	mux.HandleFunc("GET /tickets/{token}/edit", auth.RequireOperator(tickets.EditTicket))
 	mux.HandleFunc("POST /tickets/{token}/edit", auth.RequireOperator(tickets.UpdateTicket))
 

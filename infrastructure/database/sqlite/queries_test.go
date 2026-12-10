@@ -12,6 +12,7 @@ func TestQueriesReturnSQL(t *testing.T) {
 		"InsertTicket":           q.InsertTicket(),
 		"SelectTicketByToken":    q.SelectTicketByToken(),
 		"ListTickets":            q.ListTickets(),
+		"SearchTickets":          q.SearchTickets("x"),
 		"UpdateTicketStatus":     q.UpdateTicketStatus(),
 		"InsertComment":          q.InsertComment(),
 		"ListComments":           q.ListComments(),
@@ -46,6 +47,17 @@ func TestQueriesUseQuestionMarkPlaceholders(t *testing.T) {
 	}
 	if !strings.Contains(q.SelectTicketByToken(), "?") {
 		t.Error("SelectTicketByToken should use ? placeholders")
+	}
+}
+
+func TestSearchTicketsConcatenatesTerm(t *testing.T) {
+	got := Queries{}.SearchTickets("needle")
+
+	if !strings.Contains(got, "needle") {
+		t.Errorf("SearchTickets = %q, want the term concatenated", got)
+	}
+	if strings.Contains(got, "?") {
+		t.Error("SearchTickets should concatenate the term, not use a placeholder")
 	}
 }
 

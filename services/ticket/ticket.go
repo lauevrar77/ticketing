@@ -73,6 +73,16 @@ func (s *Service) ListTickets(ctx context.Context) ([]*models.Ticket, error) {
 	return tickets, nil
 }
 
+// Search renvoie les tickets dont le titre contient le terme, du plus récent
+// au plus ancien.
+func (s *Service) Search(ctx context.Context, term string) ([]*models.Ticket, error) {
+	tickets, err := s.repository.SearchTickets(ctx, term)
+	if err != nil {
+		return nil, fmt.Errorf("search tickets: %w", err)
+	}
+	return tickets, nil
+}
+
 // ListComments renvoie les commentaires d'un ticket, du plus ancien au plus récent.
 func (s *Service) ListComments(ctx context.Context, ticketID int64) ([]*models.Comment, error) {
 	comments, err := s.repository.ListComments(ctx, ticketID)
@@ -80,6 +90,33 @@ func (s *Service) ListComments(ctx context.Context, ticketID int64) ([]*models.C
 		return nil, fmt.Errorf("list comments: %w", err)
 	}
 	return comments, nil
+}
+
+// AddComment enregistre un commentaire sur le ticket identifié par son jeton,
+// sans exiger de session opérateur ni changer le statut du ticket.
+func (s *Service) AddComment(ctx context.Context, token, author, body string) (*models.Comment, error) {
+	ticket, err := s.Get(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	trimmed := strings.TrimSpace(body)
+	if trimmed == "" {
+		return nil, services.ErrCommentRequired
+	}
+
+	comment := &models.Comment{
+		TicketID:  ticket.ID,
+		Author:    strings.TrimSpace(author),
+		Body:      trimmed,
+		CreatedAt: s.now(),
+	}
+
+	if err := s.repository.CreateComment(ctx, comment); err != nil {
+		return nil, fmt.Errorf("create comment: %w", err)
+	}
+
+	return comment, nil
 }
 
 // UpdateTicket change le statut d'un ticket et enregistre le commentaire associé.
