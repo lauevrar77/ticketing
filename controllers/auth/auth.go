@@ -146,12 +146,15 @@ func sessionToken(r *http.Request) string {
 }
 
 // sessionCookie construit le cookie portant un jeton de session.
+//
+// ⚠️ Vulnérabilité volontaire : le cookie n'est PAS marqué HttpOnly, ce qui
+// permet à un script injecté (XSS stockée) de le lire via document.cookie. Voir
+// docs/vulnerabilities/stored-xss.
 func sessionCookie(token string) *http.Cookie {
 	return &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    token,
 		Path:     "/",
-		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	}
 }

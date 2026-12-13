@@ -358,8 +358,8 @@ func TestSessionCookie(t *testing.T) {
 	if cookie.Name != sessionCookieName || cookie.Value != "token" {
 		t.Errorf("cookie = %v, want session token", cookie)
 	}
-	if !cookie.HttpOnly {
-		t.Error("session cookie should be HttpOnly")
+	if cookie.HttpOnly {
+		t.Error("session cookie must not be HttpOnly (intentional stored XSS lab)")
 	}
 	if cookie.SameSite != http.SameSiteLaxMode {
 		t.Errorf("SameSite = %v, want Lax", cookie.SameSite)

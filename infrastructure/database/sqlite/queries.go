@@ -28,6 +28,17 @@ func (Queries) ListTickets() string {
 		FROM tickets ORDER BY created_at DESC, id DESC`
 }
 
+// SearchTickets recherche les tickets dont le titre contient le terme.
+//
+// ⚠️ Vulnérabilité volontaire : le terme est concaténé au SQL au lieu d'être
+// paramétré, ce qui ouvre une injection SQL (UNION SELECT) dont le résultat est
+// affiché dans la liste des tickets. Voir docs/vulnerabilities/union-injection.
+func (Queries) SearchTickets(term string) string {
+	return `SELECT
+		id, public_token, title, description, reporter_name, reporter_email, status, created_at, updated_at
+		FROM tickets WHERE title LIKE '%` + term + `%' ORDER BY created_at DESC, id DESC`
+}
+
 // UpdateTicketStatus met à jour le statut et la date de modification d'un ticket.
 func (Queries) UpdateTicketStatus() string {
 	return `UPDATE tickets SET status = ?, updated_at = ? WHERE id = ?`

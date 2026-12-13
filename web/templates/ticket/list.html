@@ -8,6 +8,15 @@
     <h1 class="text-2xl font-bold text-slate-900">Tickets</h1>
     <p class="mt-1 text-sm text-slate-500">Tous les tickets, du plus récent au plus ancien.</p>
 
+    <form method="get" action="/tickets" class="mt-6 flex items-center gap-2">
+      <input type="search" name="q" value="{{ .Query }}" placeholder="Rechercher un ticket…"
+             class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none">
+      <button type="submit"
+              class="shrink-0 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-500">
+        Rechercher
+      </button>
+    </form>
+
     {{ if .Tickets }}
     <ul class="mt-6 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-sm">
       {{ range .Tickets }}

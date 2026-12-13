@@ -21,6 +21,7 @@ type Queries interface {
 	InsertTicket() string
 	SelectTicketByToken() string
 	ListTickets() string
+	SearchTickets(term string) string
 	UpdateTicketStatus() string
 	InsertComment() string
 	ListComments() string
